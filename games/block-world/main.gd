@@ -61,6 +61,7 @@ const ST_PYRAMID := 104
 const W_SWORD := 200
 const W_BLASTER := 201
 const W_BOMB := 202
+const W_PICK := 203
 
 const NAMES := {
 	GRASS: "דשא", DIRT: "אדמה", STONE: "אבן", SAND: "חול", LOG: "גזע", LEAVES: "עלים",
@@ -70,11 +71,11 @@ const NAMES := {
 	TRAMP: "טרמפולינה", RAINBOW: "קשת", GOLD: "זהב", GEM: "יהלום",
 	ST_HOUSE: "קסם: בית", ST_TOWER: "קסם: מגדל", ST_TREE: "קסם: עץ ענק",
 	ST_RAINBOW: "קסם: קשת בענן", ST_PYRAMID: "קסם: פירמידה",
-	W_SWORD: "חרב", W_BLASTER: "רובה קסם", W_BOMB: "פצצה",
+	W_PICK: "מכוש – חופרים ושוברים", W_SWORD: "חרב", W_BLASTER: "רובה קסם", W_BOMB: "פצצה",
 }
 const SHORT := {
 	ST_HOUSE: "בית", ST_TOWER: "מגדל", ST_TREE: "עץ ענק", ST_RAINBOW: "קשת בענן",
-	ST_PYRAMID: "פירמידה", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
+	ST_PYRAMID: "פירמידה", W_PICK: "מכוש", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
 }
 const COLORS := {
 	GRASS: Color(0.36, 0.72, 0.25), DIRT: Color(0.55, 0.38, 0.22), STONE: Color(0.55, 0.56, 0.6),
@@ -89,8 +90,8 @@ const COLORS := {
 }
 const RAINBOW_IDS := [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE]
 const PALETTE := [
-	W_SWORD, W_BLASTER, W_BOMB, BOOM, TRAMP, LAMP, ST_HOUSE, ST_TOWER, ST_TREE,
-	ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND, LOG, LEAVES, PLANKS,
+	W_PICK, W_SWORD, W_BLASTER, W_BOMB, BOOM, TRAMP, LAMP, ST_HOUSE, ST_TOWER,
+	ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND, LOG, LEAVES, PLANKS,
 	BRICK, SBRICK, GLASS, WATER, SNOW, GOLD, GEM, RAINBOW, BLACK,
 	RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK,
 ]
@@ -272,8 +273,11 @@ class Hud:
 			draw_texture_rect_region(g.atlas, r, Rect2((tile % 16) * 16, (tile / 16) * 16, 16, 16))
 			return
 		if it >= 200:
-			draw_rect(r, Color(0.45, 0.12, 0.15))
-			if it == W_SWORD:
+			draw_rect(r, Color(0.2, 0.35, 0.3) if it == W_PICK else Color(0.45, 0.12, 0.15))
+			if it == W_PICK:
+				draw_line(c + Vector2(-u * 0.28, u * 0.32), c + Vector2(u * 0.18, -u * 0.14), Color(0.7, 0.5, 0.25), u * 0.1)
+				draw_arc(c + Vector2(-u * 0.02, u * 0.1), u * 0.42, -PI * 0.62, PI * 0.12, 10, Color(0.85, 0.88, 0.95), u * 0.12)
+			elif it == W_SWORD:
 				draw_line(c + Vector2(-u * 0.28, u * 0.28), c + Vector2(u * 0.3, -u * 0.3), Color(0.9, 0.93, 1.0), u * 0.13)
 				draw_line(c + Vector2(-u * 0.3, u * 0.05), c + Vector2(-u * 0.05, u * 0.3), Color(1.0, 0.8, 0.2), u * 0.1)
 			elif it == W_BLASTER:
@@ -353,13 +357,15 @@ class Hud:
 			txt(Vector2(size.x * 0.5, size.y * 0.3), g.big, 60, Color(1, 0.9, 0.3, minf(g.big_t * 2.0, 1.0)))
 
 		if g.touch_mode:
-			var weapon: bool = g.hotbar[g.sel] >= 200
-			if weapon:
+			var held: int = g.hotbar[g.sel]
+			if held == W_PICK:
+				btn(mode_rect(), "חופרים", Color(0.8, 0.35, 0.1, 0.85))
+			elif held >= 200:
 				btn(mode_rect(), "נלחמים!", Color(0.75, 0.2, 0.25, 0.85))
-			elif g.build_mode:
-				btn(mode_rect(), "בונים", Color(0.15, 0.6, 0.25, 0.85))
+			elif held >= 100:
+				btn(mode_rect(), "קסם!", Color(0.5, 0.25, 0.75, 0.85))
 			else:
-				btn(mode_rect(), "שוברים", Color(0.8, 0.35, 0.1, 0.85))
+				btn(mode_rect(), "בונים", Color(0.15, 0.6, 0.25, 0.85))
 			btn(fly_rect(), "הולכים" if g.flying else "עפים", Color(0.2, 0.3, 0.7, 0.8))
 			btn(undo_rect(), "ביטול", Color(0.2, 0.3, 0.7, 0.8))
 			var jc := jump_c()
@@ -402,21 +408,22 @@ class Hud:
 			if g.touch_mode:
 				lines = [
 					"צד שמאל של המסך – הולכים  ·  גוררים בצד ימין – מסתכלים",
-					"נוגעים בעולם – בונים, שוברים או תוקפים",
-					"הכפתור למעלה מחליף בין בנייה לשבירה",
-					"בוחרים למטה קוביה, קסם או נשק  ·  + פותח את כולם",
+					"בוחרים למטה מה מחזיקים ביד, ונוגעים בעולם:",
+					"קוביה – בונים  ·  מכוש – חופרים  ·  נשק – תוקפים  ·  קסם – בניין שלם",
+					"הכפתור למעלה מחליף בין המכוש לקוביה  ·  + פותח את הכול",
 					"מפלצות מגיעות בגלים – חרב, רובה קסם ופצצות ינצחו אותן!",
 				]
 			else:
 				lines = [
 					"עכבר – מסתכלים  ·  WASD – הולכים  ·  רווח – קופצים",
-					"קליק שמאלי – שוברים או תוקפים  ·  קליק ימני – בונים",
-					"1 עד 9 או גלגלת – בוחרים  ·  E – כל הקוביות, הקסמים והנשקים",
+					"בוחרים מה מחזיקים ביד (1 עד 9 או גלגלת), וקליק שמאלי משתמש בו:",
+					"קוביה – בונים  ·  מכוש – חופרים  ·  נשק – תוקפים  ·  קסם – בניין שלם",
+					"קליק ימני – שוברים תמיד  ·  כל הקוביות והקסמים – E",
 					"תעופה – F  ·  ביטול – Z  ·  עצירה – Esc",
 					"מפלצות מגיעות בגלים – חרב, רובה קסם ופצצות ינצחו אותן!",
 				]
 			for i in lines.size():
-				txt(m + Vector2(0, -120 + i * 50), lines[i], 27, Color.WHITE)
+				txt(m + Vector2(0, -130 + i * 46), lines[i], 25, Color.WHITE)
 			txt(m + Vector2(0, 190), "נוגעים כדי להתחיל!" if g.touch_mode else "לוחצים כדי לשחק!", 44, Color(0.5, 1, 0.6))
 
 
@@ -459,9 +466,9 @@ var under_water := false
 var shake := 0.0
 var last_space := -10.0
 
-var hotbar: Array[int] = [W_SWORD, W_BLASTER, W_BOMB, GRASS, STONE, PLANKS, BRICK, BOOM, ST_HOUSE]
-var sel := 3
-var build_mode := true
+var hotbar: Array[int] = [W_PICK, W_SWORD, W_BLASTER, W_BOMB, GRASS, PLANKS, BRICK, BOOM, ST_HOUSE]
+var sel := 4
+var last_sel := 4
 var palette_open := false
 var menu := true
 var night := false
@@ -474,6 +481,7 @@ var save_t := 0.0
 
 var touch_mode := false
 var last_touch_ms := -10000
+var lock_ms := -10000
 var stick_id := -1
 var stick_o := Vector2.ZERO
 var stick_v := Vector2.ZERO
@@ -1134,7 +1142,10 @@ func _update_player(dt: float, active: bool) -> void:
 		var bm := BoxMesh.new()
 		var c := Color(0.5, 0.3, 0.8)
 		bm.size = Vector3.ONE * 0.16
-		if it == W_SWORD:
+		if it == W_PICK:
+			bm.size = Vector3(0.05, 0.05, 0.55)
+			c = Color(0.7, 0.5, 0.25)
+		elif it == W_SWORD:
 			bm.size = Vector3(0.045, 0.045, 0.6)
 			c = Color(0.85, 0.9, 1.0)
 		elif it == W_BLASTER:
@@ -1170,17 +1181,20 @@ func _announce(s: String) -> void:
 	big_t = 2.5
 
 
-## One "use" of what is in the hand. primary: break / attack. Otherwise: build.
-func _act(o: Vector3, d: Vector3, primary: bool) -> void:
+## One "use" of what is in the hand: a block builds, the pickaxe digs, a weapon attacks,
+## a magic item raises a whole building. dig: break whatever is held (right click).
+func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 	var it := hotbar[sel]
-	if it >= 200:
+	if it == W_PICK:
+		dig = true
+	elif it >= 200 and not dig:
 		_attack(o, d, it)
 		return
 	var hit := _raycast(o, d, 12.0 if touch_mode else REACH)
 	if hit.is_empty():
 		return
 	hand_kick = 1.0
-	if primary:
+	if dig:
 		var b: Vector3i = hit[0]
 		var id := _blk(b.x, b.y, b.z)
 		if b.y == 0:
@@ -1690,7 +1704,7 @@ func _process(delta: float) -> void:
 			var r := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 			if (l or r) and hold_t <= 0.0:
 				hold_t = 0.2
-				_act(cam.position, _aim(), l)
+				_act(cam.position, _aim(), not l)
 		_update_mobs(dt)
 		_update_shots(dt)
 		_update_fuses(dt)
@@ -1698,7 +1712,7 @@ func _process(delta: float) -> void:
 	_update_bits(dt)
 
 	outline.visible = false
-	if not touch_mode and active and hotbar[sel] < 200:
+	if not touch_mode and active and (hotbar[sel] < 200 or hotbar[sel] == W_PICK):
 		var hit := _raycast(cam.position, _aim(), REACH)
 		if not hit.is_empty():
 			outline.visible = true
@@ -1769,6 +1783,7 @@ func _open_palette(open: bool) -> void:
 	confirm_new = 0.0
 	if not touch_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+		lock_ms = Time.get_ticks_msec()
 	if not open and save_t <= 0.0:
 		save_t = 0.5
 
@@ -1789,8 +1804,12 @@ func _ui(h: String, touch: int) -> void:
 			"close":
 				_open_palette(false)
 			"mode":
-				build_mode = not build_mode
-				_play("click")
+				var pick := hotbar.find(W_PICK)
+				if hotbar[sel] != W_PICK and pick >= 0:
+					last_sel = sel
+					_select(pick)
+				elif hotbar[sel] == W_PICK:
+					_select(last_sel)
 			"fly":
 				_toggle_fly()
 			"undo":
@@ -1863,8 +1882,9 @@ func _input(e: InputEvent) -> void:
 		elif e.index == look_id:
 			_look(e.relative * 0.0055)
 	elif e is InputEventMouseMotion:
-		if _captured():
-			_look(e.relative * 0.0026)
+		# The first movement after the mouse is caught can report a huge jump: skip it.
+		if _captured() and Time.get_ticks_msec() - lock_ms > 250:
+			_look(e.relative.limit_length(160.0) * 0.0026)
 	elif e is InputEventMouseButton:
 		if Time.get_ticks_msec() - last_touch_ms < 1000:
 			return
@@ -1877,10 +1897,11 @@ func _input(e: InputEvent) -> void:
 		elif not _captured():
 			if e.button_index == MOUSE_BUTTON_LEFT:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				lock_ms = Time.get_ticks_msec()
 				hold_t = 0.4
 		elif e.button_index == MOUSE_BUTTON_LEFT or e.button_index == MOUSE_BUTTON_RIGHT:
 			hold_t = 0.3
-			_act(cam.position, _aim(), e.button_index == MOUSE_BUTTON_LEFT)
+			_act(cam.position, _aim(), e.button_index == MOUSE_BUTTON_RIGHT)
 		elif e.button_index == MOUSE_BUTTON_MIDDLE:
 			var hit := _raycast(cam.position, _aim(), REACH)
 			if not hit.is_empty():
@@ -1951,7 +1972,12 @@ func _touch_up(i: int, p: Vector2) -> void:
 		taps.erase(i)
 		var from: Vector2 = t[0]
 		if Time.get_ticks_msec() - int(t[1]) < 320 and from.distance_to(p) < 22.0 and not palette_open:
-			_act(cam.project_ray_origin(p), cam.project_ray_normal(p), not build_mode)
+			# The ray through the touched point, worked out from the screen's own proportions:
+			# the camera's helpers count in window pixels, which the stretched screen does not use.
+			var k := tan(deg_to_rad(cam.fov) * 0.5)
+			var n := (p / hud.size) * 2.0 - Vector2.ONE
+			var dir := cam.global_transform.basis * Vector3(n.x * k * hud.size.x / hud.size.y, -n.y * k, -1.0)
+			_act(cam.position, dir.normalized(), false)
 
 
 # -------------------------------------------------------------------- save ----
@@ -1992,6 +2018,8 @@ func _load() -> bool:
 	for i in mini(hb.size(), 9):
 		if NAMES.has(int(hb[i])):
 			hotbar[i] = int(hb[i])
+	if not hotbar.has(W_PICK):
+		hotbar[0] = W_PICK
 	sel = clampi(int(d["sel"]), 0, 8)
 	night = d["night"]
 	mobs_on = d["mobs_on"]
