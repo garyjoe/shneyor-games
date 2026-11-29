@@ -62,6 +62,10 @@ const W_SWORD := 200
 const W_BLASTER := 201
 const W_BOMB := 202
 const W_PICK := 203
+const W_HAMMER := 204
+const W_FREEZE := 205
+const W_ROCKET := 206
+const W_BOLT := 207
 
 const NAMES := {
 	GRASS: "דשא", DIRT: "אדמה", STONE: "אבן", SAND: "חול", LOG: "גזע", LEAVES: "עלים",
@@ -72,10 +76,12 @@ const NAMES := {
 	ST_HOUSE: "קסם: בית", ST_TOWER: "קסם: מגדל", ST_TREE: "קסם: עץ ענק",
 	ST_RAINBOW: "קסם: קשת בענן", ST_PYRAMID: "קסם: פירמידה",
 	W_PICK: "מכוש – חופרים ושוברים", W_SWORD: "חרב", W_BLASTER: "רובה קסם", W_BOMB: "פצצה",
+	W_HAMMER: "פטיש ענק – מעיף את כל מי שקרוב", W_FREEZE: "קרן קרח – מקפיאה אויבים",
+	W_ROCKET: "משגר טילים – מתפוצץ בלי לשבור קוביות", W_BOLT: "מטה ברק – ברק שקופץ בין אויבים",
 }
 const SHORT := {
 	ST_HOUSE: "בית", ST_TOWER: "מגדל", ST_TREE: "עץ ענק", ST_RAINBOW: "קשת בענן",
-	ST_PYRAMID: "פירמידה", W_PICK: "מכוש", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
+	ST_PYRAMID: "פירמידה", W_PICK: "מכוש", W_HAMMER: "פטיש ענק", W_FREEZE: "קרן קרח", W_ROCKET: "טילים", W_BOLT: "מטה ברק", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
 }
 const COLORS := {
 	GRASS: Color(0.36, 0.72, 0.25), DIRT: Color(0.55, 0.38, 0.22), STONE: Color(0.55, 0.56, 0.6),
@@ -90,12 +96,13 @@ const COLORS := {
 }
 const RAINBOW_IDS := [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE]
 const PALETTE := [
-	W_PICK, W_SWORD, W_BLASTER, W_BOMB, BOOM, TRAMP, LAMP, ST_HOUSE, ST_TOWER,
-	ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND, LOG, LEAVES, PLANKS,
-	BRICK, SBRICK, GLASS, WATER, SNOW, GOLD, GEM, RAINBOW, BLACK,
+	W_PICK, W_SWORD, W_BLASTER, W_BOMB, W_HAMMER, W_FREEZE, W_ROCKET, W_BOLT, BOOM, TRAMP,
+	LAMP, ST_HOUSE, ST_TOWER, ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND,
+	LOG, LEAVES, PLANKS, BRICK, SBRICK, GLASS, WATER, SNOW, GOLD, GEM,
+	RAINBOW, BLACK,
 	RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK,
 ]
-const PAL_COLS := 9
+const PAL_COLS := 10
 
 const DIRS := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 # Four corners of each face: top-left, top-right, bottom-right, bottom-left as seen from outside.
@@ -142,13 +149,18 @@ class Mob:
 	var ground := false
 	var stuck := false
 	var squash := 1.0
+	var kind := 0
+	var hurts := 1
+	var frozen := 0.0
+	var shoot_t := 2.0
+	var fuse := -1.0
 
 
 class Shot:
 	var node: Node3D
 	var pos: Vector3
 	var vel: Vector3
-	var bomb := false
+	var kind := 0   # 0 blaster, 1 bomb, 2 ice, 3 rocket, 4 a monster's fireball
 	var life := 3.0
 
 
@@ -284,6 +296,22 @@ class Hud:
 				draw_rect(Rect2(c + Vector2(-u * 0.32, -u * 0.14), Vector2(u * 0.64, u * 0.2)), Color(0.3, 0.9, 1.0))
 				draw_rect(Rect2(c + Vector2(-u * 0.3, 0), Vector2(u * 0.16, u * 0.28)), Color(0.2, 0.6, 0.8))
 				draw_circle(c + Vector2(u * 0.36, -u * 0.04), u * 0.08, Color(1, 1, 0.6))
+			elif it == W_HAMMER:
+				draw_line(c + Vector2(-u * 0.26, u * 0.32), c + Vector2(u * 0.1, -u * 0.08), Color(0.7, 0.5, 0.25), u * 0.1)
+				draw_set_transform(c + Vector2(u * 0.12, -u * 0.12), -PI * 0.25)
+				draw_rect(Rect2(-u * 0.3, -u * 0.16, u * 0.6, u * 0.32), Color(0.75, 0.78, 0.85))
+				draw_set_transform(Vector2.ZERO)
+			elif it == W_FREEZE:
+				draw_rect(Rect2(c + Vector2(-u * 0.32, -u * 0.14), Vector2(u * 0.6, u * 0.2)), Color(0.85, 0.95, 1.0))
+				draw_rect(Rect2(c + Vector2(-u * 0.3, 0), Vector2(u * 0.16, u * 0.28)), Color(0.5, 0.7, 0.95))
+				for a in 3:
+					var v := Vector2.from_angle(a * PI / 3.0) * u * 0.12
+					draw_line(c + Vector2(u * 0.3, -u * 0.04) - v, c + Vector2(u * 0.3, -u * 0.04) + v, Color.WHITE, 2.0)
+			elif it == W_ROCKET:
+				draw_rect(Rect2(c + Vector2(-u * 0.36, -u * 0.12), Vector2(u * 0.5, u * 0.24)), Color(0.4, 0.55, 0.3))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(u * 0.14, -u * 0.16), c + Vector2(u * 0.4, 0), c + Vector2(u * 0.14, u * 0.16)]), Color(0.95, 0.3, 0.2))
+			elif it == W_BOLT:
+				draw_polyline(PackedVector2Array([c + Vector2(u * 0.12, -u * 0.38), c + Vector2(-u * 0.14, -u * 0.02), c + Vector2(u * 0.1, -u * 0.02), c + Vector2(-u * 0.14, u * 0.38)]), Color(1.0, 0.9, 0.2), u * 0.1)
 			else:
 				draw_circle(c + Vector2(0, u * 0.06), u * 0.26, Color(0.1, 0.1, 0.13))
 				draw_line(c + Vector2(u * 0.1, -u * 0.18), c + Vector2(u * 0.24, -u * 0.34), Color(0.8, 0.6, 0.3), u * 0.06)
@@ -503,6 +531,8 @@ var bit_mesh: BoxMesh
 var mobs_on := true
 var mobs: Array[Mob] = []
 var shots: Array[Shot] = []
+var beams: Array = []
+var seen_kinds := {}
 var hp := MAX_HP
 var invuln := 0.0
 var hurt_flash := 0.0
@@ -1154,6 +1184,18 @@ func _update_player(dt: float, active: bool) -> void:
 		elif it == W_BOMB:
 			bm.size = Vector3.ONE * 0.15
 			c = Color(0.12, 0.12, 0.15)
+		elif it == W_HAMMER:
+			bm.size = Vector3(0.16, 0.16, 0.42)
+			c = Color(0.75, 0.78, 0.85)
+		elif it == W_FREEZE:
+			bm.size = Vector3(0.08, 0.1, 0.3)
+			c = Color(0.85, 0.95, 1.0)
+		elif it == W_ROCKET:
+			bm.size = Vector3(0.13, 0.13, 0.42)
+			c = Color(0.4, 0.55, 0.3)
+		elif it == W_BOLT:
+			bm.size = Vector3(0.04, 0.04, 0.5)
+			c = Color(1.0, 0.9, 0.2)
 		elif it < 100:
 			c = COLORS[it]
 			if it == RAINBOW:
@@ -1232,56 +1274,176 @@ func _attack(o: Vector3, d: Vector3, it: int) -> void:
 	if it == W_SWORD:
 		cool = 0.3
 		_play("swing")
-		for m in mobs:
-			var to := m.pos + Vector3(0, m.size * 0.5, 0) - o
+		for m in mobs.duplicate():
+			var to: Vector3 = m.pos + Vector3(0, m.size * 0.5, 0) - o
 			if to.length() < 3.3 + m.size * 0.5 and d.dot(to.normalized()) > 0.55:
 				_hurt_mob(m, 2, d * 7.0 + Vector3(0, 5, 0))
 		return
+	if it == W_HAMMER:
+		# A slam that throws back everything standing close.
+		cool = 0.8
+		shake = 0.5
+		_play("smash")
+		_burst(o + d * 1.5 - Vector3(0, 1.0, 0), Color(0.8, 0.8, 0.85), 14)
+		for m in mobs.duplicate():
+			var away: Vector3 = m.pos - pos
+			if away.length() < 4.6 + m.size * 0.5:
+				away.y = 0.0
+				_hurt_mob(m, 3, away.normalized() * 10.0 + Vector3(0, 8, 0))
+		return
+	if it == W_BOLT:
+		# Lightning strikes the monster aimed at, then jumps to two more nearby.
+		cool = 0.8
+		_play("bolt")
+		var from := o + d * 1.6 - Vector3(0, 0.4, 0)
+		var target: Mob = null
+		var best := 30.0
+		for m in mobs:
+			var to: Vector3 = m.pos + Vector3(0, m.size * 0.5, 0) - o
+			if to.length() < best and d.dot(to.normalized()) > 0.9:
+				best = to.length()
+				target = m
+		if target == null:
+			_beam(from, o + d * 7.0)
+			return
+		var struck: Array[Mob] = []
+		while target != null and struck.size() < 3:
+			struck.append(target)
+			var at := target.pos + Vector3(0, target.size * 0.5, 0)
+			_beam(from, at)
+			from = at
+			var next: Mob = null
+			var near := 8.0
+			for m in mobs:
+				if not struck.has(m) and m.pos.distance_to(target.pos) < near:
+					near = m.pos.distance_to(target.pos)
+					next = m
+			target = next
+		for m in struck:
+			_hurt_mob(m, 3, Vector3(0, 6, 0))
+		return
+	var kind := 0
+	var speed := 34.0
+	var color := Color(0.5, 1.0, 1.0)
+	var radius := 0.13
+	cool = 0.22
+	if it == W_BOMB:
+		kind = 1
+		speed = 17.0
+		color = Color(0.1, 0.1, 0.13)
+		radius = 0.22
+		cool = 0.55
+	elif it == W_FREEZE:
+		kind = 2
+		speed = 28.0
+		color = Color(0.85, 0.95, 1.0)
+		radius = 0.17
+		cool = 0.35
+	elif it == W_ROCKET:
+		kind = 3
+		speed = 24.0
+		color = Color(0.95, 0.3, 0.2)
+		radius = 0.2
+		cool = 0.7
+	_shoot(kind, o + d * 0.6, d * speed + (Vector3(0, 3.5, 0) if kind == 1 else Vector3.ZERO), color, radius)
+	_play(["zap", "throw", "ice", "throw"][kind])
+
+
+func _shoot(kind: int, from: Vector3, v: Vector3, color: Color, radius: float) -> void:
 	var s := Shot.new()
-	s.bomb = it == W_BOMB
-	cool = 0.55 if s.bomb else 0.22
-	s.pos = o + d * 0.6
-	s.vel = d * (17.0 if s.bomb else 34.0) + (Vector3(0, 3.5, 0) if s.bomb else Vector3.ZERO)
+	s.kind = kind
+	s.pos = from
+	s.vel = v
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.22 if s.bomb else 0.13
-	sm.height = sm.radius * 2.0
+	sm.radius = radius
+	sm.height = radius * 2.0
 	sm.radial_segments = 8
 	sm.rings = 4
 	mi.mesh = sm
-	mi.material_override = _bit_mat(Color(0.1, 0.1, 0.13) if s.bomb else Color(0.5, 1.0, 1.0))
+	mi.material_override = _bit_mat(color)
+	mi.position = from
 	add_child(mi)
 	s.node = mi
 	shots.append(s)
-	_play("throw" if s.bomb else "zap")
+
+
+## A short-lived straight flash between two points.
+func _beam(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	if d.length() < 0.05:
+		return
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.09, 0.09, d.length())
+	mi.mesh = bm
+	mi.material_override = _bit_mat(Color(1.0, 0.95, 0.4))
+	add_child(mi)
+	mi.look_at_from_position((a + b) * 0.5, b, Vector3.RIGHT if absf(d.normalized().y) > 0.98 else Vector3.UP)
+	beams.append([mi, 0.14])
+	_burst(b, Color(1.0, 0.95, 0.4), 3)
 
 
 func _update_shots(dt: float) -> void:
-	var i := shots.size() - 1
-	while i >= 0:
-		var s := shots[i]
-		i -= 1
+	var bi := beams.size() - 1
+	while bi >= 0:
+		beams[bi][1] -= dt
+		if beams[bi][1] <= 0.0:
+			beams[bi][0].queue_free()
+			beams.remove_at(bi)
+		bi -= 1
+	for s in shots.duplicate():
 		s.life -= dt
-		if s.bomb:
+		if s.kind == 1:
 			s.vel.y -= GRAVITY * 0.7 * dt
 		s.pos += s.vel * dt
 		s.node.position = s.pos
-		var done := s.life <= 0.0 or s.pos.y < 0.0
+		var done: bool = s.life <= 0.0 or s.pos.y < 0.0
 		var target: Mob = null
-		for m in mobs:
-			if (m.pos + Vector3(0, m.size * 0.5, 0)).distance_to(s.pos) < m.size * 0.6 + 0.3:
-				target = m
+		var back: Vector3 = s.vel.normalized()
+		if s.kind == 4:
+			if (pos + Vector3(0, 0.9, 0)).distance_to(s.pos) < 0.75:
+				_hurt_player(1, back)
+				done = true
+		else:
+			for m in mobs:
+				if (m.pos + Vector3(0, m.size * 0.5, 0)).distance_to(s.pos) < m.size * 0.6 + 0.3:
+					target = m
 		var cell := Vector3i(floori(s.pos.x), floori(s.pos.y), floori(s.pos.z))
 		var wall := solid[_blk(cell.x, cell.y, cell.z)] == 1
-		if target != null or wall or done:
-			if s.bomb:
-				_explode(s.pos - s.vel.normalized() * 0.4, 2.6)
-			else:
+		if target == null and not wall and not done:
+			continue
+		s.node.queue_free()
+		shots.erase(s)
+		match s.kind:
+			1:
+				_explode(s.pos - back * 0.4, 2.6)
+			2:
+				_burst(s.pos, Color(0.85, 0.95, 1.0), 8)
 				if target != null:
-					_hurt_mob(target, 2, s.vel.normalized() * 5.0 + Vector3(0, 3, 0))
+					target.frozen = 4.5
+					_hurt_mob(target, 1, Vector3.ZERO)
+			3:
+				_blast(s.pos - back * 0.4, 3.2)
+			4:
+				_burst(s.pos, Color(1.0, 0.5, 0.1), 5)
+			_:
+				if target != null:
+					_hurt_mob(target, 2, back * 5.0 + Vector3(0, 3, 0))
 				_burst(s.pos, Color(0.5, 1.0, 1.0), 4)
-			s.node.queue_free()
-			shots.erase(s)
+
+
+## An explosion that hurts monsters and leaves the blocks alone.
+func _blast(c: Vector3, rad: float) -> void:
+	_burst(c, Color(1.0, 0.6, 0.1), 16)
+	_burst(c, Color(1.0, 0.9, 0.3), 8)
+	_play("boom")
+	if (pos + Vector3(0, 0.9, 0)).distance_to(c) < rad + 5.0:
+		shake = 0.6
+	for m in mobs.duplicate():
+		var to: Vector3 = m.pos - c
+		if to.length() < rad + m.size * 0.5:
+			_hurt_mob(m, 6, to.normalized() * 8.0 + Vector3(0, 7, 0))
 
 
 func _light_fuse(p: Vector3i, t: float) -> void:
@@ -1462,24 +1624,70 @@ func _update_stamp() -> void:
 
 # -------------------------------------------------------------------- mobs ----
 
-func _spawn_mob(kind: int) -> void:
+func _part(m: Mob, size: Vector3, at: Vector3, color: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = _bit_mat(color)
+	mi.position = at
+	m.node.add_child(mi)
+
+
+## kind: 0 green, 1 quick orange, 2 giant, 3 flyer, 4 fire spitter, 5 exploder,
+## 6 armoured, 7 splitter, 8 the little ones a splitter leaves behind.
+func _spawn_mob(kind: int, at: Vector3 = Vector3.INF) -> void:
 	var m := Mob.new()
-	var a := rng.randf() * TAU
-	var dist := rng.randf_range(13.0, 21.0)
-	var x := clampi(floori(pos.x + cos(a) * dist), 2, SX - 3)
-	var z := clampi(floori(pos.z + sin(a) * dist), 2, SZ - 3)
-	m.pos = Vector3(x + 0.5, colmax[z * SX + x] + 1.5, z + 0.5)
+	m.kind = kind
+	if at == Vector3.INF:
+		var a := rng.randf() * TAU
+		var dist := rng.randf_range(13.0, 21.0)
+		var x := clampi(floori(pos.x + cos(a) * dist), 2, SX - 3)
+		var z := clampi(floori(pos.z + sin(a) * dist), 2, SZ - 3)
+		at = Vector3(x + 0.5, colmax[z * SX + x] + (7.0 if kind == 3 else 1.5), z + 0.5)
+	m.pos = at
 	m.base = Color(0.35, 0.85, 0.3)
-	if kind == 1:
-		m.base = Color(1.0, 0.55, 0.1)
-		m.size = 0.7
-		m.hp = 2
-		m.speed = 4.8
-	elif kind == 2:
-		m.base = Color(0.65, 0.25, 0.9)
-		m.size = 1.9
-		m.hp = 12
-		m.speed = 3.0
+	match kind:
+		1:
+			m.base = Color(1.0, 0.55, 0.1)
+			m.size = 0.7
+			m.hp = 2
+			m.speed = 4.8
+		2:
+			m.base = Color(0.65, 0.25, 0.9)
+			m.size = 1.9
+			m.hp = 12
+			m.speed = 3.0
+			m.hurts = 2
+		3:
+			m.base = Color(0.3, 0.85, 0.95)
+			m.size = 0.7
+			m.hp = 2
+			m.speed = 4.2
+		4:
+			m.base = Color(0.9, 0.25, 0.3)
+			m.hp = 3
+			m.speed = 2.6
+		5:
+			m.base = Color(0.22, 0.22, 0.28)
+			m.size = 0.8
+			m.hp = 2
+			m.speed = 4.6
+		6:
+			m.base = Color(0.6, 0.62, 0.68)
+			m.size = 1.2
+			m.hp = 9
+			m.speed = 2.3
+			m.hurts = 2
+		7:
+			m.base = Color(0.15, 0.55, 0.35)
+			m.size = 1.4
+			m.hp = 5
+			m.speed = 3.0
+		8:
+			m.size = 0.55
+			m.hp = 1
+			m.speed = 4.4
 	m.node = Node3D.new()
 	m.mat = _unshaded(m.base)
 	var body := MeshInstance3D.new()
@@ -1490,27 +1698,19 @@ func _spawn_mob(kind: int) -> void:
 	body.position.y = 0.5
 	m.node.add_child(body)
 	for side in [-1.0, 1.0]:
-		var eye := MeshInstance3D.new()
-		var em := BoxMesh.new()
-		em.size = Vector3(0.24, 0.28, 0.06)
-		eye.mesh = em
-		eye.material_override = _bit_mat(Color.WHITE)
-		eye.position = Vector3(side * 0.22, 0.62, -0.51)
-		m.node.add_child(eye)
-		var pupil := MeshInstance3D.new()
-		var pmesh := BoxMesh.new()
-		pmesh.size = Vector3(0.11, 0.14, 0.06)
-		pupil.mesh = pmesh
-		pupil.material_override = _bit_mat(Color(0.05, 0.05, 0.1))
-		pupil.position = Vector3(side * 0.22, 0.58, -0.54)
-		m.node.add_child(pupil)
-	var mouth := MeshInstance3D.new()
-	var mm := BoxMesh.new()
-	mm.size = Vector3(0.5, 0.1, 0.06)
-	mouth.mesh = mm
-	mouth.material_override = _bit_mat(Color(0.05, 0.05, 0.1))
-	mouth.position = Vector3(0, 0.3, -0.51)
-	m.node.add_child(mouth)
+		_part(m, Vector3(0.24, 0.28, 0.06), Vector3(side * 0.22, 0.62, -0.51), Color.WHITE)
+		_part(m, Vector3(0.11, 0.14, 0.06), Vector3(side * 0.22, 0.58, -0.54), Color(0.05, 0.05, 0.1))
+		if kind == 3:
+			_part(m, Vector3(0.7, 0.08, 0.5), Vector3(side * 0.8, 0.7, 0.0), Color(0.2, 0.6, 0.75))
+	_part(m, Vector3(0.5, 0.1, 0.06), Vector3(0, 0.3, -0.51), Color(0.05, 0.05, 0.1))
+	if kind == 4:
+		_part(m, Vector3(0.3, 0.3, 0.2), Vector3(0, 0.3, -0.55), Color(1.0, 0.6, 0.1))
+	elif kind == 5:
+		_part(m, Vector3(0.12, 0.35, 0.12), Vector3(0, 1.15, 0), Color(1.0, 0.85, 0.2))
+	elif kind == 6:
+		_part(m, Vector3(1.1, 0.3, 1.1), Vector3(0, 0.95, 0), Color(0.35, 0.37, 0.42))
+	elif kind == 7:
+		_part(m, Vector3(0.08, 1.02, 1.02), Vector3(0, 0.5, 0), Color(0.05, 0.25, 0.15))
 	add_child(m.node)
 	mobs.append(m)
 
@@ -1520,16 +1720,24 @@ func _hurt_mob(m: Mob, dmg: int, push: Vector3) -> void:
 		return
 	m.hp -= dmg
 	m.flash = 0.15
-	m.vel = push
-	m.ground = false
+	if push != Vector3.ZERO:
+		m.vel = push
+		m.ground = false
 	if m.hp > 0:
 		_play("hit")
 		return
+	_kill_mob(m)
+
+
+func _kill_mob(m: Mob) -> void:
 	_burst(m.pos + Vector3(0, m.size * 0.5, 0), m.base, 14 if m.size < 1.5 else 30)
 	_play("pop")
 	m.node.queue_free()
 	mobs.erase(m)
 	kills += 1
+	if m.kind == 7:
+		for side in [-0.5, 0.5]:
+			_spawn_mob(8, m.pos + Vector3(side, 0.3, 0))
 	if mobs.is_empty():
 		_announce("ניצחתם את גל %d!" % wave)
 		hp = mini(hp + 3, MAX_HP)
@@ -1546,6 +1754,49 @@ func _clear_mobs() -> void:
 	shots.clear()
 
 
+func _hurt_player(dmg: int, dir: Vector3) -> void:
+	if invuln > 0.0:
+		return
+	invuln = 1.0
+	hurt_flash = 1.0
+	hp -= dmg
+	vel += Vector3(dir.x, 0, dir.z).normalized() * 8.0 + Vector3(0, 5, 0)
+	shake = 0.5
+	_play("ouch")
+	if hp <= 0:
+		_clear_mobs()
+		hp = MAX_HP
+		wave = 0
+		wave_t = 8.0
+		_respawn()
+		_announce("אוי! מתחילים שוב מגל 1")
+
+
+func _start_wave() -> void:
+	wave += 1
+	const FRESH := {
+		2: "חדש: כתומים מהירים", 3: "חדש: מעופפים", 4: "חדש: יורקי אש",
+		5: "חדש: מתפוצצים, ואיתם ענק!", 6: "חדש: משוריינים", 7: "חדש: מתפצלים",
+	}
+	var pool: Array[int] = [0]
+	for k: int in [1, 3, 4, 5, 6, 7]:
+		if wave >= [0, 2, 0, 3, 4, 5, 6, 7][k]:
+			pool.append(k)
+	var count := mini(2 + wave, 10)
+	if wave % 5 == 0:
+		_spawn_mob(2)
+		count = 4
+	for i in count:
+		var k: int = pool.back() if i == 0 else (0 if rng.randf() < 0.4 else pool[rng.randi() % pool.size()])
+		_spawn_mob(k)
+	_announce("גל %d מגיע!" % wave)
+	if FRESH.has(wave) and not seen_kinds.has(wave):
+		seen_kinds[wave] = true
+		toast = FRESH[wave]
+		toast_t = 4.5
+	_play("wave")
+
+
 func _update_mobs(dt: float) -> void:
 	invuln = maxf(invuln - dt, 0.0)
 	hurt_flash = maxf(hurt_flash - dt * 2.0, 0.0)
@@ -1559,37 +1810,54 @@ func _update_mobs(dt: float) -> void:
 	if mobs.is_empty():
 		wave_t -= dt
 		if wave_t <= 0.0:
-			wave += 1
-			var count := mini(2 + wave, 9)
-			if wave % 5 == 0:
-				_spawn_mob(2)
-				count = 3
-			for i in count:
-				_spawn_mob(1 if wave >= 2 and rng.randf() < 0.3 else 0)
-			_announce("גל %d מגיע!" % wave)
-			_play("wave")
-	for m in mobs.duplicate():
+			_start_wave()
+	for m: Mob in mobs.duplicate():
+		if not mobs.has(m):
+			continue
 		var w: float = m.size * 0.42
 		var to: Vector3 = pos - m.pos
+		var height := to.y
 		to.y = 0.0
 		var dist := to.length()
 		var dir := to / maxf(dist, 0.01)
-		var wet := _blk(floori(m.pos.x), floori(m.pos.y + 0.3), floori(m.pos.z)) == WATER
+		var awake := m.frozen <= 0.0
+		m.frozen = maxf(m.frozen - dt, 0.0)
 		m.hop_t -= dt
-		if wet:
-			m.vel.y = 3.0
-			m.vel.x = dir.x * m.speed * 0.6
-			m.vel.z = dir.z * m.speed * 0.6
-		elif m.ground:
-			m.vel.x = 0.0
-			m.vel.z = 0.0
-			if m.hop_t <= 0.0:
-				m.hop_t = rng.randf_range(0.25, 0.6)
-				m.vel = dir * m.speed + Vector3(0, 10.5 if m.stuck else 7.5, 0)
-				m.stuck = false
-				m.squash = 1.35
+		if m.kind == 3:
+			# Flyers glide to head height and dive in.
+			var want := Vector3.ZERO
+			if awake:
+				want = (pos + Vector3(0, 1.3 + sin(m.hop_t * 3.0) * 0.4, 0) - m.pos).normalized() * m.speed
+			m.vel = m.vel.lerp(want, minf(1.0, dt * 2.5))
 		else:
-			m.vel.y = maxf(m.vel.y - GRAVITY * dt, -40.0)
+			var go := dir
+			if m.kind == 4:
+				# Fire spitters keep their distance.
+				if dist < 7.0:
+					go = -dir
+				elif dist < 12.0:
+					go = Vector3.ZERO
+				m.shoot_t -= dt
+				if m.shoot_t <= 0.0 and awake and dist < 24.0:
+					m.shoot_t = 2.6
+					var from: Vector3 = m.pos + Vector3(0, m.size * 0.6, 0)
+					_shoot(4, from, (pos + Vector3(0, 1.0, 0) - from).normalized() * 11.0, Color(1.0, 0.5, 0.1), 0.2)
+					_play("spit")
+			var wet := _blk(floori(m.pos.x), floori(m.pos.y + 0.3), floori(m.pos.z)) == WATER
+			if wet:
+				m.vel.y = 3.0
+				m.vel.x = go.x * m.speed * 0.6 if awake else 0.0
+				m.vel.z = go.z * m.speed * 0.6 if awake else 0.0
+			elif m.ground:
+				m.vel.x = 0.0
+				m.vel.z = 0.0
+				if m.hop_t <= 0.0 and awake and m.fuse < 0.0:
+					m.hop_t = rng.randf_range(0.25, 0.6)
+					m.vel = go * m.speed + Vector3(0, 10.5 if m.stuck else 7.5, 0)
+					m.stuck = false
+					m.squash = 1.35
+			else:
+				m.vel.y = maxf(m.vel.y - GRAVITY * dt, -40.0)
 		var p: Vector3 = m.pos
 		p.x += m.vel.x * dt
 		if _blocked(p, w, m.size):
@@ -1605,43 +1873,54 @@ func _update_mobs(dt: float) -> void:
 		m.ground = false
 		if _blocked(p, w, m.size):
 			p.y = oy
-			if m.vel.y < 0.0:
+			if m.kind == 3:
+				m.vel.y = 3.0
+			elif m.vel.y < 0.0:
 				m.ground = true
 				if not was:
 					m.squash = 0.7
 					if _blk(floori(p.x), floori(p.y - 0.5), floori(p.z)) == TRAMP:
 						m.vel.y = 14.0
 						m.ground = false
-			if m.ground or m.vel.y > 0.0:
+			if m.ground or (m.vel.y > 0.0 and m.kind != 3):
 				m.vel.y = 0.0
 		m.pos = p
 		if m.pos.y < -5.0:
 			m.pos.y = SY
 		m.squash = lerpf(m.squash, 1.0, minf(1.0, dt * 8.0))
+		var grow := 1.0
+		if m.fuse >= 0.0:
+			m.fuse = maxf(m.fuse - dt, 0.0)
+			grow = 1.0 + (0.9 - m.fuse) * 0.6
 		m.node.position = m.pos
 		m.node.rotation.y = atan2(-dir.x, -dir.z)
-		m.node.scale = Vector3(m.size / sqrt(m.squash), m.size * m.squash, m.size / sqrt(m.squash))
+		m.node.scale = Vector3(m.size / sqrt(m.squash), m.size * m.squash, m.size / sqrt(m.squash)) * grow
 		m.flash = maxf(m.flash - dt, 0.0)
-		m.mat.albedo_color = Color.WHITE if m.flash > 0.0 else m.base
-		# Touching the player hurts.
-		if dist < m.size * 0.5 + 0.55 and absf(m.pos.y - pos.y) < maxf(m.size, 1.6) and invuln <= 0.0:
-			invuln = 1.0
-			hurt_flash = 1.0
-			hp -= 2 if m.size > 1.5 else 1
-			vel += dir * 8.0 + Vector3(0, 5, 0)
-			shake = 0.5
-			_play("ouch")
-			if hp <= 0:
-				_clear_mobs()
-				hp = MAX_HP
-				wave = 0
-				wave_t = 8.0
-				_respawn()
-				_announce("אוי! מתחילים שוב מגל 1")
+		if m.flash > 0.0 or (m.fuse >= 0.0 and fmod(m.fuse, 0.2) > 0.1):
+			m.mat.albedo_color = Color.WHITE
+		else:
+			m.mat.albedo_color = m.base if awake else m.base.lerp(Color(0.8, 0.95, 1.0), 0.75)
+		var close := dist < m.size * 0.5 + 0.55 and absf(height) < maxf(m.size, 1.6)
+		if m.kind == 5:
+			# Exploders swell up next to the player and burst.
+			if m.fuse < 0.0 and awake and dist < 2.4 and absf(height) < 2.5:
+				m.fuse = 0.9
+				_play("fuse")
+			elif m.fuse == 0.0:
+				var c: Vector3 = m.pos + Vector3(0, 0.4, 0)
+				_kill_mob(m)
+				_burst(c, Color(1.0, 0.6, 0.1), 18)
+				_play("boom")
+				shake = 0.8
+				if (pos - c).length() < 3.4:
+					_hurt_player(3, dir)
+				if wave == 0:
+					return
+		elif close and awake:
+			_hurt_player(m.hurts, dir)
+			if wave == 0:
 				return
 
-
-# ----------------------------------------------------------------- effects ----
 
 func _bit_mat(c: Color) -> StandardMaterial3D:
 	var key := c.to_rgba32()
@@ -2070,6 +2349,10 @@ func _tone(f0: float, f1: float, dur: float, vol: float, noise: float = 0.0) -> 
 
 func _build_sounds() -> void:
 	var defs := {
+		"smash": _tone(160, 50, 0.3, 0.55, 0.5),
+		"bolt": _tone(2200, 300, 0.2, 0.3, 0.45),
+		"ice": _tone(1800, 2600, 0.15, 0.2),
+		"spit": _tone(300, 150, 0.2, 0.25, 0.4),
 		"place": _tone(520, 300, 0.08, 0.3),
 		"break": _tone(220, 90, 0.13, 0.4, 0.6),
 		"boom": _tone(130, 30, 0.8, 0.6, 0.8),
