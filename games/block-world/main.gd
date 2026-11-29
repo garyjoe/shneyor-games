@@ -218,11 +218,17 @@ class Hud:
 	func undo_rect() -> Rect2:
 		return Rect2(size.x - 340.0, 14.0, 156.0, 56.0)
 
+	func act_c() -> Vector2:
+		return Vector2(size.x - 112.0, size.y - 205.0)
+
 	func jump_c() -> Vector2:
-		return Vector2(size.x - 110.0, size.y - 250.0)
+		return Vector2(size.x - 100.0, size.y - 385.0)
 
 	func down_c() -> Vector2:
-		return Vector2(size.x - 110.0, size.y - 410.0)
+		return Vector2(size.x - 245.0, size.y - 385.0)
+
+	func stick_c() -> Vector2:
+		return Vector2(160.0, size.y - 240.0)
 
 	func panel_rect() -> Rect2:
 		var s := Vector2(PAL_COLS * 88.0 + 40.0, 600.0)
@@ -257,7 +263,9 @@ class Hud:
 				return "fly"
 			if undo_rect().has_point(p):
 				return "undo"
-			if p.distance_to(jump_c()) < 80.0:
+			if p.distance_to(act_c()) < 90.0:
+				return "act"
+			if p.distance_to(jump_c()) < 72.0:
 				return "jump"
 			if g.flying and p.distance_to(down_c()) < 65.0:
 				return "down"
@@ -353,7 +361,7 @@ class Hud:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.35, 0.8, 0.4))
 		if g.hurt_flash > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0, 0, 0.35 * g.hurt_flash))
-		if not g.touch_mode and not g.palette_open:
+		if not g.palette_open and not g.menu:
 			var c := size * 0.5
 			draw_line(c - Vector2(12, 0), c + Vector2(12, 0), Color(0, 0, 0, 0.6), 5)
 			draw_line(c - Vector2(0, 12), c + Vector2(0, 12), Color(0, 0, 0, 0.6), 5)
@@ -396,19 +404,41 @@ class Hud:
 				btn(mode_rect(), "בונים", Color(0.15, 0.6, 0.25, 0.85))
 			btn(fly_rect(), "הולכים" if g.flying else "עפים", Color(0.2, 0.3, 0.7, 0.8))
 			btn(undo_rect(), "ביטול", Color(0.2, 0.3, 0.7, 0.8))
+			var held2: int = g.hotbar[g.sel]
+			var ac := act_c()
+			var acol := Color(0.15, 0.6, 0.25, 0.75)
+			var aword := "בנה"
+			if held2 == W_PICK:
+				acol = Color(0.8, 0.35, 0.1, 0.75)
+				aword = "חפור"
+			elif held2 >= 200:
+				acol = Color(0.8, 0.15, 0.2, 0.8)
+				aword = "תקוף!"
+			elif held2 >= 100:
+				acol = Color(0.5, 0.25, 0.75, 0.8)
+				aword = "קסם"
+			draw_circle(ac, 84 if g.act_touch < 0 else 76, acol)
+			draw_arc(ac, 84, 0, TAU, 40, Color(1, 1, 1, 0.7), 5, true)
+			txt(ac, aword, 32, Color.WHITE)
 			var jc := jump_c()
-			draw_circle(jc, 72, Color(1, 1, 1, 0.16))
-			draw_arc(jc, 72, 0, TAU, 40, Color(1, 1, 1, 0.5), 4, true)
-			draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -34), jc + Vector2(32, 16), jc + Vector2(-32, 16)]), Color(1, 1, 1, 0.65))
+			draw_circle(jc, 62, Color(1, 1, 1, 0.16))
+			draw_arc(jc, 62, 0, TAU, 40, Color(1, 1, 1, 0.5), 4, true)
+			draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -28), jc + Vector2(26, 12), jc + Vector2(-26, 12)]), Color(1, 1, 1, 0.65))
+			txt(jc + Vector2(0, 34), "קפיצה", 15, Color(1, 1, 1, 0.8))
 			if g.flying:
 				var dc := down_c()
 				draw_circle(dc, 58, Color(1, 1, 1, 0.16))
 				draw_arc(dc, 58, 0, TAU, 40, Color(1, 1, 1, 0.5), 4, true)
 				draw_colored_polygon(PackedVector2Array([dc + Vector2(0, 28), dc + Vector2(26, -14), dc + Vector2(-26, -14)]), Color(1, 1, 1, 0.65))
-			if g.stick_id >= 0:
-				draw_circle(g.stick_o, 100, Color(1, 1, 1, 0.12))
-				draw_arc(g.stick_o, 100, 0, TAU, 40, Color(1, 1, 1, 0.45), 4, true)
-				draw_circle(g.stick_o + g.stick_v * 100.0, 44, Color(1, 1, 1, 0.55))
+			var sc := stick_c()
+			draw_circle(sc, 100, Color(1, 1, 1, 0.12))
+			draw_arc(sc, 100, 0, TAU, 40, Color(1, 1, 1, 0.45), 4, true)
+			draw_circle(sc + g.stick_v * 100.0, 44, Color(1, 1, 1, 0.55))
+			if g.hint_t > 0.0 and not g.menu:
+				var ha := minf(g.hint_t, 1.0)
+				txt(sc + Vector2(0, -128), "זזים", 26, Color(1, 1, 0.5, ha))
+				txt(Vector2(size.x * 0.62, size.y * 0.42), "גוררים על המסך כדי להסתובב", 26, Color(1, 1, 0.5, ha))
+				txt(ac + Vector2(-215, 0), "משתמשים במה שביד", 22, Color(1, 1, 0.5, ha))
 
 		if g.palette_open:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35))
@@ -435,11 +465,11 @@ class Hud:
 			var lines: Array
 			if g.touch_mode:
 				lines = [
-					"צד שמאל של המסך – הולכים  ·  גוררים בצד ימין – מסתכלים",
-					"בוחרים למטה מה מחזיקים ביד, ונוגעים בעולם:",
-					"קוביה – בונים  ·  מכוש – חופרים  ·  נשק – תוקפים  ·  קסם – בניין שלם",
-					"הכפתור למעלה מחליף בין המכוש לקוביה  ·  + פותח את הכול",
-					"מפלצות מגיעות בגלים – חרב, רובה קסם ופצצות ינצחו אותן!",
+					"העיגול משמאל – זזים  ·  גוררים על המסך – מסתובבים",
+					"בוחרים למטה מה מחזיקים ביד: קוביה, מכוש, נשק או קסם",
+					"הכפתור הגדול מימין משתמש בו: בונה, חופר או תוקף",
+					"הנשק מכוון לבד אל המפלצת הקרובה  ·  החץ – קפיצה",
+					"+ פותח את כל הקוביות, הקסמים והנשקים",
 				]
 			else:
 				lines = [
@@ -515,6 +545,8 @@ var stick_o := Vector2.ZERO
 var stick_v := Vector2.ZERO
 var look_id := -1
 var jump_touch := -1
+var act_touch := -1
+var hint_t := 30.0
 var down_touch := -1
 var taps := {}
 var hold_t := 0.0
@@ -1977,7 +2009,13 @@ func _process(delta: float) -> void:
 	_update_player(dt, active)
 	if active:
 		cool = maxf(cool - dt, 0.0)
-		if not touch_mode:
+		if touch_mode:
+			hint_t = maxf(hint_t - dt, 0.0)
+			hold_t -= dt
+			if act_touch >= 0 and hold_t <= 0.0:
+				hold_t = 0.22
+				_touch_use(cam.position, _aim())
+		else:
 			hold_t -= dt
 			var l := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 			var r := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
@@ -2093,6 +2131,10 @@ func _ui(h: String, touch: int) -> void:
 				_toggle_fly()
 			"undo":
 				_undo()
+			"act":
+				act_touch = touch
+				hold_t = 0.3
+				_touch_use(cam.position, _aim())
 			"jump":
 				jump_touch = touch
 			"down":
@@ -2229,16 +2271,31 @@ func _touch_down(i: int, p: Vector2) -> void:
 		return
 	if stick_id < 0 and p.x < hud.size.x * 0.4 and p.y > hud.size.y * 0.3:
 		stick_id = i
-		stick_o = p
-		stick_v = Vector2.ZERO
+		stick_o = hud.stick_c()
+		stick_v = ((p - stick_o) / 100.0).limit_length(1.0)
 	elif look_id < 0:
 		look_id = i
 	taps[i] = [p, Time.get_ticks_msec()]
 
 
+## On a touch screen a weapon aims itself at the nearest monster roughly ahead.
+func _touch_use(o: Vector3, d: Vector3) -> void:
+	var it := hotbar[sel]
+	if it >= 200 and it != W_PICK:
+		var best := 28.0
+		for m in mobs:
+			var to: Vector3 = m.pos + Vector3(0, m.size * 0.5, 0) - o
+			if to.length() < best and d.dot(to.normalized()) > 0.6:
+				best = to.length()
+				d = (to + Vector3(0, best * 0.05 if it == W_BOMB else 0.0, 0)).normalized()
+	_act(o, d, false)
+
+
 func _touch_up(i: int, p: Vector2) -> void:
 	if i == jump_touch:
 		jump_touch = -1
+	if i == act_touch:
+		act_touch = -1
 	if i == down_touch:
 		down_touch = -1
 	if i == stick_id:
@@ -2256,7 +2313,7 @@ func _touch_up(i: int, p: Vector2) -> void:
 			var k := tan(deg_to_rad(cam.fov) * 0.5)
 			var n := (p / hud.size) * 2.0 - Vector2.ONE
 			var dir := cam.global_transform.basis * Vector3(n.x * k * hud.size.x / hud.size.y, -n.y * k, -1.0)
-			_act(cam.position, dir.normalized(), false)
+			_touch_use(cam.position, dir.normalized())
 
 
 # -------------------------------------------------------------------- save ----
