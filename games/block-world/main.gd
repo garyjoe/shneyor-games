@@ -51,6 +51,9 @@ const RAINBOW := 24
 const GOLD := 25
 const GEM := 26
 const BEDROCK := 27
+const MAGMA := 28
+const ICE := 29
+const CACTUS := 30
 
 # Items that are not blocks: one-tap buildings and weapons.
 const ST_HOUSE := 100
@@ -76,6 +79,7 @@ const NAMES := {
 	SNOW: "שלג", RED: "אדום", ORANGE: "כתום", YELLOW: "צהוב", GREEN: "ירוק", BLUE: "כחול",
 	PURPLE: "סגול", PINK: "ורוד", BLACK: "שחור", LAMP: "מנורה", BOOM: "קוביית נפץ",
 	TRAMP: "טרמפולינה", RAINBOW: "קשת", GOLD: "זהב", GEM: "יהלום",
+	MAGMA: "מגמה לוהטת", ICE: "קרח", CACTUS: "קקטוס",
 	ST_HOUSE: "קסם: בית", ST_TOWER: "קסם: מגדל", ST_TREE: "קסם: עץ ענק",
 	ST_RAINBOW: "קסם: קשת בענן", ST_PYRAMID: "קסם: פירמידה",
 	W_PICK: "מכוש – חופרים ושוברים", W_SWORD: "חרב", W_BLASTER: "רובה קסם", W_BOMB: "פצצה",
@@ -97,16 +101,40 @@ const COLORS := {
 	PINK: Color(1.0, 0.55, 0.75), BLACK: Color(0.14, 0.14, 0.17), LAMP: Color(1.0, 0.92, 0.55),
 	BOOM: Color(0.9, 0.22, 0.15), TRAMP: Color(0.2, 0.5, 0.95), RAINBOW: Color(1, 1, 1),
 	GOLD: Color(1.0, 0.8, 0.2), GEM: Color(0.3, 0.9, 0.95), BEDROCK: Color(0.25, 0.25, 0.28),
+	MAGMA: Color(1.0, 0.45, 0.1), ICE: Color(0.7, 0.88, 1.0), CACTUS: Color(0.2, 0.6, 0.25),
 }
 const RAINBOW_IDS := [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE]
 const PALETTE := [
 	W_PICK, W_SWORD, W_BLASTER, W_BOMB, W_HAMMER, W_FREEZE, W_ROCKET, W_BOLT, BOOM, TRAMP,
 	V_CAR, V_PLANE, V_BOAT, LAMP, ST_HOUSE, ST_TOWER, ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND,
 	LOG, LEAVES, PLANKS, BRICK, SBRICK, GLASS, WATER, SNOW, GOLD, GEM,
-	RAINBOW, BLACK,
+	RAINBOW, BLACK, MAGMA, ICE, CACTUS,
 	RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK,
 ]
 const PAL_COLS := 10
+const PRICES := {
+	W_BLASTER: 30, W_BOMB: 40, W_HAMMER: 60, W_FREEZE: 80, W_ROCKET: 120, W_BOLT: 150,
+	V_CAR: 40, V_BOAT: 40, V_PLANE: 120,
+	ST_TREE: 20, ST_HOUSE: 30, ST_RAINBOW: 40, ST_TOWER: 50, ST_PYRAMID: 60,
+	BOOM: 25, TRAMP: 20, LAMP: 15, RAINBOW: 20, GOLD: 30, GEM: 40, MAGMA: 30, ICE: 20, CACTUS: 20,
+}
+const WORLD_NAMES := ["האחו הירוק", "מדבר החולות", "ארץ השלג", "הר הגעש"]
+const MISSIONS := [
+	["בנו 5 קוביות", "placed", 5, 15],
+	["חפרו 5 קוביות עם המכוש", "dug", 5, 15],
+	["אספו 3 מטבעות שמרחפים בעולם", "coins", 3, 15],
+	["נצחו 3 מפלצות", "kills", 3, 20],
+	["קנו משהו בחנות (פותחים עם +)", "bought", 1, 20],
+	["מצאו כוכב זהב – עקבו אחרי החץ", "stars", 1, 40],
+	["נצחו גל 3 של מפלצות", "wave", 3, 40],
+	["קנו רכב וסעו בו 100 צעדים", "drive", 100, 40],
+	["בנו בניין קסם", "stamps", 1, 25],
+	["מצאו 3 כוכבי זהב", "stars", 3, 60],
+	["נצחו 25 מפלצות", "kills", 25, 60],
+	["מצאו את כל 5 הכוכבים", "stars", 5, 100],
+	["נצחו את מלך המפלצות", "kings", 1, 150],
+	["עברו בשער לעולם חדש", "worlds", 1, 50],
+]
 
 const DIRS := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 # Four corners of each face: top-left, top-right, bottom-right, bottom-left as seen from outside.
@@ -158,6 +186,7 @@ class Mob:
 	var frozen := 0.0
 	var shoot_t := 2.0
 	var fuse := -1.0
+	var summon := 7.0
 
 
 class Shot:
@@ -380,6 +409,18 @@ class Hud:
 			ST_PYRAMID:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.38, u * 0.3), c + Vector2(0, -u * 0.32), c + Vector2(u * 0.38, u * 0.3)]), COLORS[SAND])
 
+	func txtl(x: float, y: float, s: String, sz: int, col: Color) -> float:
+		var t: String = g._h(s)
+		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		txt(Vector2(x + w * 0.5, y), s, sz, col)
+		return w
+
+	func star(c: Vector2, r: float, col: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in 10:
+			pts.append(c + Vector2.from_angle(-PI * 0.5 + i * PI / 5.0) * (r if i % 2 == 0 else r * 0.45))
+		draw_colored_polygon(pts, col)
+
 	func heart(c: Vector2, r: float, col: Color) -> void:
 		draw_circle(c + Vector2(-r * 0.5, -r * 0.3), r * 0.55, col)
 		draw_circle(c + Vector2(r * 0.5, -r * 0.3), r * 0.55, col)
@@ -405,14 +446,31 @@ class Hud:
 			draw_line(c - Vector2(10, 0), c + Vector2(10, 0), Color.WHITE, 2)
 			draw_line(c - Vector2(0, 10), c + Vector2(0, 10), Color.WHITE, 2)
 
-		# Hearts, wave and score.
+		# Hearts, world, coins, stars, the way to the next goal, and the mission.
 		if g.mobs_on:
 			for i in MAX_HP:
 				heart(Vector2(34 + i * 30, 36), 12, Color(0.95, 0.15, 0.2) if i < g.hp else Color(0, 0, 0, 0.45))
-			var info := "גל %d  ·  ניצחונות: %d" % [g.wave, g.kills]
-			var t: String = g._h(info)
-			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-			txt(Vector2(22 + w * 0.5, 72), info, 24, Color.WHITE)
+		txtl(22, 72, "עולם %d: %s  ·  גל %d" % [g.world_no, WORLD_NAMES[(g.world_no - 1) % 4], g.wave], 22, Color.WHITE)
+		draw_circle(Vector2(36, 108), 13, Color(0.75, 0.5, 0.05))
+		draw_circle(Vector2(36, 108), 10, Color(1.0, 0.85, 0.2))
+		var cw := txtl(58, 108, str(g.coins), 26, Color(1.0, 0.9, 0.4))
+		var sx := 58.0 + cw + 34.0
+		star(Vector2(sx, 108), 15, Color(1.0, 0.85, 0.2))
+		var sw := txtl(sx + 22, 108, "%d/5" % g._stars_here(), 26, Color(1.0, 0.9, 0.4))
+		var goal: Vector3 = g._goal_pos()
+		if goal != Vector3.INF and not g.menu:
+			var to: Vector3 = goal - g.pos
+			var f := Vector2(-sin(g.yaw), -cos(g.yaw))
+			var ang := atan2(to.x * f.y * -1.0 + to.z * f.x, to.x * f.x + to.z * f.y)
+			var ac2 := Vector2(sx + 22 + sw + 40, 108)
+			draw_circle(ac2, 20, Color(0, 0, 0, 0.45))
+			draw_set_transform(ac2, ang)
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -16), Vector2(11, 11), Vector2(0, 5), Vector2(-11, 11)]), Color(0.8, 0.5, 1.0) if g.portal_pos != Vector3.INF else Color(1.0, 0.85, 0.2))
+			draw_set_transform(Vector2.ZERO)
+			txtl(ac2.x + 28, 108, "%d צעדים" % int(Vector2(to.x, to.z).length()), 20, Color.WHITE)
+		if not g.menu:
+			var ms: Array = g._mission()
+			txtl(22, 144, "משימה: %s (%d/%d)" % [ms[0], mini(int(g.stats.get(ms[1], 0)), ms[2]), ms[2]], 21, Color(0.6, 1.0, 0.7))
 
 		# Hotbar.
 		for i in 10:
@@ -491,7 +549,7 @@ class Hud:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35))
 			var p := panel_rect()
 			draw_style_box(sb_panel, p)
-			txt(Vector2(p.get_center().x, p.position.y + 38), "מה שמים במשבצת?", 34, Color(1, 0.9, 0.4))
+			txt(Vector2(p.get_center().x, p.position.y + 36), "התיק והחנות  ·  יש לכם %d מטבעות" % g.coins, 30, Color(1, 0.9, 0.4))
 			for i in PALETTE.size():
 				var it: int = PALETTE[i]
 				var cr := cell_rect(i)
@@ -499,8 +557,15 @@ class Hud:
 				if it == g.hotbar[g.sel]:
 					draw_rect(ir.grow(5), Color(1, 0.85, 0.3))
 				item(ir, it)
-				var nm: String = SHORT.get(it, NAMES[it])
-				txt(Vector2(cr.get_center().x, cr.position.y + 80), nm, 17, Color.WHITE)
+				if g._own(it):
+					var nm: String = SHORT.get(it, NAMES[it])
+					txt(Vector2(cr.get_center().x, cr.position.y + 80), nm, 17, Color.WHITE)
+				else:
+					var price: int = PRICES[it]
+					draw_rect(ir, Color(0, 0, 0, 0.55))
+					var can: bool = g.coins >= price
+					draw_circle(Vector2(cr.get_center().x - 22, cr.position.y + 80), 9, Color(1.0, 0.85, 0.2))
+					txt(Vector2(cr.get_center().x + 10, cr.position.y + 80), str(price), 19, Color(1.0, 0.9, 0.4) if can else Color(1.0, 0.5, 0.5))
 			btn(pbtn_rect(0), "בטוח? שוב!" if g.confirm_new > 0.0 else "עולם חדש", Color(0.7, 0.25, 0.25, 0.9))
 			btn(pbtn_rect(1), "יום" if g.night else "לילה", Color(0.2, 0.3, 0.7, 0.9))
 			btn(pbtn_rect(2), "אויבים: כן" if g.mobs_on else "אויבים: לא", Color(0.5, 0.25, 0.6, 0.9))
@@ -516,7 +581,8 @@ class Hud:
 					"בוחרים למטה מה מחזיקים ביד: קוביה, מכוש, נשק או קסם",
 					"הכפתור הגדול מימין משתמש בו: בונה, חופר או תוקף",
 					"הנשק מכוון לבד אל המפלצת הקרובה  ·  החץ – קפיצה",
-					"+ פותח הכול: קוביות, קסמים, נשקים ורכבים",
+					"+ פותח את התיק והחנות: נשקים, רכבים וקסמים במטבעות",
+					"המטרה: למצוא 5 כוכבי זהב (החץ למעלה מראה לאן) ולנצח את מלך המפלצות!",
 				]
 			else:
 				lines = [
@@ -525,11 +591,12 @@ class Hud:
 					"קוביה – בונים  ·  מכוש – חופרים  ·  נשק – תוקפים  ·  קסם – בניין שלם",
 					"קליק ימני – שוברים תמיד  ·  כל הקוביות והקסמים – E",
 					"תעופה – F  ·  ביטול – Z  ·  רכב – R  ·  עצירה – Esc",
-					"מפלצות מגיעות בגלים – חרב, רובה קסם ופצצות ינצחו אותן!",
+					"המטרה: למצוא 5 כוכבי זהב (החץ למעלה מראה לאן) ולנצח את מלך המפלצות!",
+					"מטבעות ממפלצות וממשימות קונים נשקים, רכבים וקסמים ב-E",
 				]
 			for i in lines.size():
-				txt(m + Vector2(0, -130 + i * 46), lines[i], 25, Color.WHITE)
-			txt(m + Vector2(0, 190), "נוגעים כדי להתחיל!" if g.touch_mode else "לוחצים כדי לשחק!", 44, Color(0.5, 1, 0.6))
+				txt(m + Vector2(0, -140 + i * 42), lines[i], 23, Color(1, 0.9, 0.4) if str(lines[i]).begins_with("המטרה") else Color.WHITE)
+			txt(m + Vector2(0, 200), "נוגעים כדי להתחיל!" if g.touch_mode else "לוחצים כדי לשחק!", 44, Color(0.5, 1, 0.6))
 
 
 var state := State.LOADING
@@ -574,8 +641,24 @@ var under_water := false
 var shake := 0.0
 var last_space := -10.0
 
-var hotbar: Array[int] = [W_PICK, W_SWORD, W_BLASTER, W_BOMB, GRASS, PLANKS, BRICK, V_CAR, ST_HOUSE]
-var sel := 4
+const START_BAR := [W_PICK, W_SWORD, GRASS, PLANKS, BRICK, STONE, GLASS, LOG, SAND]
+var hotbar: Array[int] = [W_PICK, W_SWORD, GRASS, PLANKS, BRICK, STONE, GLASS, LOG, SAND]
+var sel := 2
+var world_no := 1
+var coins := 0
+var owned := {}
+var stats := {}
+var mission := 0
+var star_pos: Array = []
+var star_got: Array = []
+var star_guard: Array = []
+var star_nodes: Array = []
+var coin_pos: Array = []
+var coin_nodes: Array = []
+var portal_pos := Vector3.INF
+var portal_node: Node3D
+var king_t := 4.0
+var fireworks := 0.0
 var last_sel := 4
 var palette_open := false
 var menu := true
@@ -635,7 +718,7 @@ func _ready() -> void:
 	touch_mode = DisplayServer.is_touchscreen_available()
 	solid.resize(256)
 	opaque.resize(256)
-	for id in range(1, 28):
+	for id in range(1, 31):
 		solid[id] = 0 if id == WATER else 1
 		opaque[id] = 0 if id == WATER or id == GLASS else 1
 	for f in 6:
@@ -677,7 +760,7 @@ func _build_atlas() -> void:
 	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 	var r := RandomNumberGenerator.new()
 	r.seed = 7
-	for id in range(1, 28):
+	for id in range(1, 31):
 		for face in 3:
 			var tile := id * 3 + face
 			var ox := (tile % 16) * 16
@@ -762,6 +845,16 @@ func _pixel(id: int, face: int, px: int, py: int, r: RandomNumberGenerator) -> C
 		RAINBOW:
 			var k := (py if face == 1 else px) * 6 / 16
 			return COLORS[RAINBOW_IDS[k]]
+		MAGMA:
+			if r.randf() < 0.3:
+				return Color(1.0, 0.75, 0.2)
+			return _vary(Color(0.75, 0.2, 0.05), n * 0.25)
+		CACTUS:
+			if face == 1:
+				if px % 4 == 1 and py % 3 == 0:
+					return Color(0.95, 0.95, 0.8)
+				return _vary(base, n * 0.06 - (0.2 if px % 4 == 3 else 0.0))
+			return _vary(base, n * 0.08)
 		GOLD, GEM:
 			if r.randf() < 0.09:
 				return base.lerp(Color.WHITE, 0.7)
@@ -889,8 +982,9 @@ func _apply_time() -> void:
 		sky_mat.sky_top_color = Color(0.01, 0.02, 0.08)
 		sky_mat.sky_horizon_color = Color(0.08, 0.1, 0.25)
 	else:
-		sky_mat.sky_top_color = Color(0.22, 0.5, 0.95)
-		sky_mat.sky_horizon_color = Color(0.68, 0.85, 1.0)
+		var theme := (world_no - 1) % 4
+		sky_mat.sky_top_color = [Color(0.22, 0.5, 0.95), Color(0.25, 0.55, 0.95), Color(0.45, 0.65, 0.95), Color(0.3, 0.12, 0.14)][theme]
+		sky_mat.sky_horizon_color = [Color(0.68, 0.85, 1.0), Color(1.0, 0.88, 0.65), Color(0.9, 0.95, 1.0), Color(0.95, 0.5, 0.25)][theme]
 	scene_env.fog_light_color = sky_mat.sky_horizon_color
 	sky_mat.ground_bottom_color = sky_mat.sky_horizon_color
 	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
@@ -969,6 +1063,7 @@ func _generate() -> void:
 	noise.fractal_octaves = 3
 	var hs := PackedInt32Array()
 	hs.resize(SX * SZ)
+	var theme := (world_no - 1) % 4
 	for z in SZ:
 		for x in SX:
 			var dx := (x - SX * 0.5) / (SX * 0.5)
@@ -992,16 +1087,40 @@ func _generate() -> void:
 					id = BEDROCK
 				elif y == h:
 					id = SAND if beach else (SNOW if h >= SEA + 10 else GRASS)
+					if theme == 1:
+						id = SAND
+					elif theme == 2:
+						id = SNOW
+					elif theme == 3:
+						id = STONE if beach else (MAGMA if noise.get_noise_2d(x * 4.0 + 500.0, z * 4.0) > 0.42 else (BLACK if h >= SEA + 5 else STONE))
 				elif y > h - 4:
-					id = SAND if beach else DIRT
+					id = SAND if beach or theme == 1 else (STONE if theme == 3 else DIRT)
 				blocks[(y * SZ + z) * SX + x] = id
 			for y in range(h + 1, SEA + 1):
-				blocks[(y * SZ + z) * SX + x] = WATER
+				blocks[(y * SZ + z) * SX + x] = ICE if theme == 2 and y == SEA else WATER
 	for i in 320:
 		var x := rng.randi_range(4, SX - 5)
 		var z := rng.randi_range(4, SZ - 5)
 		var h := hs[z * SX + x]
-		if blocks[(h * SZ + z) * SX + x] != GRASS or Vector2(x - SX / 2, z - SZ / 2).length() < 10.0:
+		var ground := blocks[(h * SZ + z) * SX + x]
+		if h <= SEA + 1 or ground == MAGMA or Vector2(x - SX / 2, z - SZ / 2).length() < 10.0:
+			continue
+		if theme == 1:
+			# Cactus, and now and then a small sandstone pyramid.
+			if rng.randf() < 0.08:
+				for y in 4:
+					for lz in range(-3 + y, 4 - y):
+						for lx in range(-3 + y, 4 - y):
+							blocks[((h + 1 + y) * SZ + z + lz) * SX + x + lx] = GOLD if y == 3 else SAND
+			else:
+				for y in range(h + 1, h + 1 + rng.randi_range(2, 4)):
+					blocks[(y * SZ + z) * SX + x] = CACTUS
+			continue
+		if theme == 3:
+			# Burnt trunks and black spikes.
+			var spike := rng.randf() < 0.5
+			for y in range(h + 1, h + 1 + rng.randi_range(2, 6)):
+				blocks[(y * SZ + z) * SX + x] = BLACK if spike else LOG
 			continue
 		var th := rng.randi_range(4, 6)
 		for y in range(h + 1, h + 1 + th):
@@ -1014,8 +1133,9 @@ func _generate() -> void:
 						continue
 					var li := ((h + th + dy) * SZ + z + lz) * SX + x + lx
 					if blocks[li] == AIR:
-						blocks[li] = LEAVES
+						blocks[li] = SNOW if theme == 2 and dy == 1 else LEAVES
 	_scan_colmax()
+	_place_goals()
 	# Start on dry land, as near the middle as possible.
 	var best := Vector2i(SX / 2, SZ / 2)
 	var found := false
@@ -1075,7 +1195,7 @@ func _mesh_chunk(ci: int) -> void:
 					var tu := float(tile % 16) * T
 					var tv := float(tile / 16) * T
 					var shade: float = SHADE[f]
-					var glow := 1.0 if id == LAMP else 0.0
+					var glow := 1.0 if id == LAMP or id == MAGMA else 0.0
 					for c in 4:
 						var k := f * 4 + c
 						var co: Vector3i = CORN[k]
@@ -1245,6 +1365,8 @@ func _update_player(dt: float, active: bool) -> void:
 				p.y = sn
 			on_ground = true
 			vel.y = 0.0
+			if _blk(floori(p.x), floori(p.y - 0.5), floori(p.z)) == MAGMA:
+				_hurt_player(1, Vector3.ZERO)
 			if _blk(floori(p.x), floori(p.y - 0.5), floori(p.z)) == TRAMP and not flying:
 				vel.y = 20.0 if jump else 15.0
 				on_ground = false
@@ -1277,7 +1399,7 @@ func _update_hand(dt: float) -> void:
 		var steel := Color(0.8, 0.84, 0.92)
 		var dark := Color(0.14, 0.14, 0.18)
 		var wood := Color(0.6, 0.4, 0.2)
-		var parts: Array = [[Vector3.ONE * 0.16, Vector3.ZERO, Color(0.5, 0.3, 0.8)]]
+		var parts: Array = [[Vector3.ONE * 0.12, Vector3.ZERO, Color(0.5, 0.3, 0.8)]]
 		match it:
 			W_PICK:
 				parts = [[Vector3(0.04, 0.04, 0.5), Vector3.ZERO, wood], [Vector3(0.34, 0.05, 0.07), Vector3(0, 0, -0.24), steel]]
@@ -1430,6 +1552,7 @@ func _update_vehicles(dt: float, active: bool) -> void:
 		for m in mobs.duplicate():
 			if (m.pos - riding.pos).length() < 1.7 + m.size * 0.5:
 				_hurt_mob(m, 4, fwd * signf(riding.speed) * 10.0 + Vector3(0, 8, 0))
+	stats["drive"] = float(stats.get("drive", 0.0)) + absf(riding.speed) * dt
 	pos = riding.pos
 	vel = Vector3.ZERO
 	yaw = riding.yaw
@@ -1541,6 +1664,7 @@ func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 			return
 		_setb(b.x, b.y, b.z, AIR)
 		_commit()
+		_stat("dug")
 		_burst(Vector3(b) + Vector3.ONE * 0.5, COLORS[id], 8)
 		_play("break")
 		return
@@ -1550,6 +1674,7 @@ func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 		return
 	if it >= 100:
 		_start_stamp(it, c)
+		_stat("stamps")
 		return
 	if not _inside(c.x, c.y, c.z):
 		_say("כאן אי אפשר לבנות")
@@ -1562,6 +1687,7 @@ func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 		vel.y = 0.0
 	_setb(c.x, c.y, c.z, it)
 	_commit()
+	_stat("placed")
 	_play("place")
 	if it == BOOM:
 		_light_fuse(c, 2.5)
@@ -1721,7 +1847,7 @@ func _update_shots(dt: float) -> void:
 			2:
 				_burst(s.pos, Color(0.85, 0.95, 1.0), 8)
 				if target != null:
-					target.frozen = 4.5
+					target.frozen = 1.0 if target.kind == 9 else 4.5
 					_hurt_mob(target, 1, Vector3.ZERO)
 			3:
 				_blast(s.pos - back * 0.4, 3.2)
@@ -1988,6 +2114,14 @@ func _spawn_mob(kind: int, at: Vector3 = Vector3.INF) -> void:
 			m.size = 0.55
 			m.hp = 1
 			m.speed = 4.4
+		9:
+			m.base = Color(0.6, 0.1, 0.15)
+			m.size = 3.0
+			m.hp = 45
+			m.speed = 3.4
+			m.hurts = 3
+	# Every new world's monsters are tougher.
+	m.hp = ceili(m.hp * (1.0 + 0.4 * (world_no - 1)))
 	m.node = Node3D.new()
 	m.mat = _unshaded(m.base)
 	var body := MeshInstance3D.new()
@@ -2003,6 +2137,11 @@ func _spawn_mob(kind: int, at: Vector3 = Vector3.INF) -> void:
 		if kind == 3:
 			_part(m, Vector3(0.7, 0.08, 0.5), Vector3(side * 0.8, 0.7, 0.0), Color(0.2, 0.6, 0.75))
 	_part(m, Vector3(0.5, 0.1, 0.06), Vector3(0, 0.3, -0.51), Color(0.05, 0.05, 0.1))
+	if kind == 9:
+		_part(m, Vector3(1.05, 0.18, 1.05), Vector3(0, 1.08, 0), Color(1.0, 0.85, 0.2))
+		for cx in [-0.42, 0.0, 0.42]:
+			_part(m, Vector3(0.18, 0.3, 0.18), Vector3(cx, 1.3, -0.42), Color(1.0, 0.85, 0.2))
+			_part(m, Vector3(0.18, 0.3, 0.18), Vector3(cx, 1.3, 0.42), Color(1.0, 0.85, 0.2))
 	if kind == 4:
 		_part(m, Vector3(0.3, 0.3, 0.2), Vector3(0, 0.3, -0.55), Color(1.0, 0.6, 0.1))
 	elif kind == 5:
@@ -2035,11 +2174,18 @@ func _kill_mob(m: Mob) -> void:
 	m.node.queue_free()
 	mobs.erase(m)
 	kills += 1
+	_stat("kills")
+	_gain(25 if m.kind == 2 else 3)
+	if m.kind == 9:
+		_king_down(m.pos)
+		return
 	if m.kind == 7:
 		for side in [-0.5, 0.5]:
 			_spawn_mob(8, m.pos + Vector3(side, 0.3, 0))
 	if mobs.is_empty():
-		_announce("ניצחתם את גל %d!" % wave)
+		_announce("ניצחתם את גל %d!  +10 מטבעות" % wave)
+		_gain(10)
+		stats["wave"] = maxi(int(stats.get("wave", 0)), wave)
 		hp = mini(hp + 3, MAX_HP)
 		wave_t = 9.0
 		_play("win")
@@ -2107,7 +2253,21 @@ func _update_mobs(dt: float) -> void:
 		if regen > 7.0:
 			regen = 0.0
 			hp += 1
-	if mobs.is_empty():
+	var crowned := _stars_here() >= 5 and portal_pos == Vector3.INF
+	if crowned:
+		var has_king := false
+		for m in mobs:
+			if m.kind == 9:
+				has_king = true
+		if not has_king:
+			king_t -= dt
+			if king_t <= 0.0:
+				king_t = 6.0
+				var a := rng.randf() * TAU
+				_spawn_mob(9, _on_ground(pos.x + cos(a) * 12.0, pos.z + sin(a) * 12.0))
+				_announce("מלך המפלצות הגיע!")
+				_play("wave")
+	elif mobs.is_empty() and portal_pos == Vector3.INF:
 		wave_t -= dt
 		if wave_t <= 0.0:
 			_start_wave()
@@ -2131,11 +2291,18 @@ func _update_mobs(dt: float) -> void:
 			m.vel = m.vel.lerp(want, minf(1.0, dt * 2.5))
 		else:
 			var go := dir
-			if m.kind == 4:
+			if m.kind == 9 and awake:
+				# The king throws fire and calls helpers.
+				m.summon -= dt
+				if m.summon <= 0.0 and mobs.size() < 9:
+					m.summon = 8.0
+					for side in [-2.0, 2.0]:
+						_spawn_mob(1 if rng.randf() < 0.5 else 0, m.pos + Vector3(side, 1.0, 0))
+			if m.kind == 4 or m.kind == 9:
 				# Fire spitters keep their distance.
-				if dist < 7.0:
+				if m.kind == 4 and dist < 7.0:
 					go = -dir
-				elif dist < 12.0:
+				elif m.kind == 4 and dist < 12.0:
 					go = Vector3.ZERO
 				m.shoot_t -= dt
 				if m.shoot_t <= 0.0 and awake and dist < 24.0:
@@ -2259,6 +2426,226 @@ func _update_bits(dt: float) -> void:
 		i -= 1
 
 
+# ------------------------------------------------------------------- goals ----
+
+func _own(it: int) -> bool:
+	return not PRICES.has(it) or owned.has(it)
+
+
+func _stat(key: String, n: int = 1) -> void:
+	stats[key] = int(stats.get(key, 0)) + n
+
+
+func _gain(n: int) -> void:
+	coins += n
+	_play("coin")
+
+
+## A point just above the ground at this spot.
+func _on_ground(wx: float, wz: float) -> Vector3:
+	var x := clampi(floori(wx), 3, SX - 4)
+	var z := clampi(floori(wz), 3, SZ - 4)
+	return Vector3(x + 0.5, colmax[z * SX + x] + 1.5, z + 0.5)
+
+
+func _stars_here() -> int:
+	return star_got.count(true)
+
+
+## The current mission: [text, counter, target, reward]. After the list, every world has its king.
+func _mission() -> Array:
+	if mission < MISSIONS.size():
+		return MISSIONS[mission]
+	return ["מצאו 5 כוכבים ונצחו את המלך של עולם %d" % world_no, "kings", world_no, 200]
+
+
+## Where the arrow points: the open gate, or else the nearest star not yet found.
+func _goal_pos() -> Vector3:
+	if portal_pos != Vector3.INF:
+		return portal_pos
+	var best := Vector3.INF
+	for i in star_pos.size():
+		if not star_got[i] and (best == Vector3.INF or pos.distance_to(star_pos[i]) < pos.distance_to(best)):
+			best = star_pos[i]
+	return best
+
+
+## Five star pedestals far from the middle and coins scattered over the land, written into the world.
+func _place_goals() -> void:
+	star_pos.clear()
+	star_got.clear()
+	star_guard.clear()
+	coin_pos.clear()
+	for k in 5:
+		var x := SX / 2
+		var z := SZ / 2
+		for attempt in 60:
+			var a := k * TAU / 5.0 + rng.randf_range(-0.45, 0.45)
+			var dist := rng.randf_range(52.0, 80.0)
+			x = clampi(SX / 2 + roundi(cos(a) * dist), 6, SX - 7)
+			z = clampi(SZ / 2 + roundi(sin(a) * dist), 6, SZ - 7)
+			var top := blocks[(colmax[z * SX + x] * SZ + z) * SX + x]
+			if top != WATER and top != ICE and top != LEAVES and top != MAGMA and colmax[z * SX + x] < SY - 14:
+				break
+		var t := colmax[z * SX + x] + 2
+		blocks[((t - 1) * SZ + z) * SX + x] = SBRICK
+		for lz in range(-1, 2):
+			for lx in range(-1, 2):
+				blocks[(t * SZ + z + lz) * SX + x + lx] = GOLD if lx == 0 and lz == 0 else SBRICK
+				colmax[(z + lz) * SX + x + lx] = maxi(colmax[(z + lz) * SX + x + lx], t)
+		star_pos.append(Vector3(x + 0.5, t + 2.4, z + 0.5))
+		star_got.append(false)
+		star_guard.append(false)
+	for i in 400:
+		if coin_pos.size() >= 90:
+			break
+		var x := rng.randi_range(5, SX - 6)
+		var z := rng.randi_range(5, SZ - 6)
+		var y := colmax[z * SX + x]
+		var top := blocks[(y * SZ + z) * SX + x]
+		if top == WATER or top == MAGMA or Vector2(x - SX / 2, z - SZ / 2).length() < 8.0:
+			continue
+		coin_pos.append(Vector3(x + 0.5, y + 1.8, z + 0.5))
+
+
+func _pick_box(size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = _unshaded(color) if color.a < 1.0 else _bit_mat(color)
+	mi.position = at
+	add_child(mi)
+	return mi
+
+
+func _build_pickups() -> void:
+	for n: Node in coin_nodes + star_nodes:
+		if n != null:
+			n.queue_free()
+	coin_nodes.clear()
+	star_nodes.clear()
+	for c: Vector3 in coin_pos:
+		coin_nodes.append(_pick_box(Vector3(0.55, 0.55, 0.12), c, Color(1.0, 0.85, 0.2)))
+	for i in star_pos.size():
+		if star_got[i]:
+			star_nodes.append(null)
+			continue
+		var s := _pick_box(Vector3(0.9, 0.9, 0.9), star_pos[i], Color(1.0, 0.9, 0.3))
+		s.rotation = Vector3(0.6, 0.0, 0.8)
+		var beam := _pick_box(Vector3(0.5, 90.0, 0.5), Vector3(0, 46, 0), Color(1.0, 0.9, 0.3, 0.3))
+		beam.reparent(s, false)
+		beam.top_level = true
+		beam.position = star_pos[i] + Vector3(0, 46, 0)
+		star_nodes.append(s)
+	_build_portal()
+
+
+func _build_portal() -> void:
+	if portal_node != null:
+		portal_node.queue_free()
+		portal_node = null
+	if portal_pos == Vector3.INF:
+		return
+	portal_node = Node3D.new()
+	portal_node.position = portal_pos
+	add_child(portal_node)
+	for part: Array in [[Vector3(0.5, 4.0, 0.5), Vector3(-1.5, 2.0, 0)], [Vector3(0.5, 4.0, 0.5), Vector3(1.5, 2.0, 0)], [Vector3(3.5, 0.5, 0.5), Vector3(0, 4.2, 0)]]:
+		var f := _pick_box(part[0], part[1], Color(0.45, 0.2, 0.8))
+		f.reparent(portal_node, false)
+	var glow := _pick_box(Vector3(2.5, 3.9, 0.15), Vector3(0, 2.0, 0), Color(0.8, 0.5, 1.0, 0.6))
+	glow.reparent(portal_node, false)
+	var beam := _pick_box(Vector3(0.6, 90.0, 0.6), Vector3(0, 50, 0), Color(0.8, 0.5, 1.0, 0.3))
+	beam.reparent(portal_node, false)
+
+
+func _king_down(at: Vector3) -> void:
+	_stat("kings")
+	_gain(150)
+	fireworks = 7.0
+	hp = MAX_HP
+	var x := clampi(floori(at.x), 4, SX - 5)
+	var z := clampi(floori(at.z), 4, SZ - 5)
+	portal_pos = Vector3(x + 0.5, colmax[z * SX + x] + 1.0, z + 0.5)
+	_build_portal()
+	for m in mobs.duplicate():
+		_kill_mob(m)
+	_announce("ניצחתם את המלך! שער לעולם חדש נפתח")
+	_play("win")
+	save_t = 1.0
+
+
+func _update_goals(dt: float) -> void:
+	var reach := 2.6 if riding != null else 1.7
+	var i := coin_pos.size() - 1
+	while i >= 0:
+		var c: Vector3 = coin_pos[i]
+		if absf(c.x - pos.x) < 40.0 and absf(c.z - pos.z) < 40.0:
+			coin_nodes[i].rotation.y += dt * 3.0
+			if (c - pos - Vector3(0, 0.9, 0)).length() < reach:
+				coin_nodes[i].queue_free()
+				coin_nodes.remove_at(i)
+				coin_pos.remove_at(i)
+				_stat("coins")
+				_gain(5)
+				_burst(c, Color(1.0, 0.85, 0.2), 6)
+				save_t = 3.0
+		i -= 1
+	for k in star_pos.size():
+		if star_got[k]:
+			continue
+		var sp: Vector3 = star_pos[k]
+		star_nodes[k].rotation.y += dt * 2.0
+		var d := (sp - pos - Vector3(0, 0.9, 0)).length()
+		if d < 16.0 and not star_guard[k] and mobs_on:
+			# Each star has guards, and later stars have more of them.
+			star_guard[k] = true
+			var n := _stars_here()
+			var pool := [0, 1, 3, 4, 6, 7]
+			for j in 3 + n:
+				var a := rng.randf() * TAU
+				_spawn_mob(pool[rng.randi() % mini(2 + n, pool.size())], _on_ground(sp.x + cos(a) * 5.0, sp.z + sin(a) * 5.0))
+			_announce("שומרי הכוכב!")
+			_play("wave")
+		if d < reach + 0.4:
+			star_got[k] = true
+			star_nodes[k].queue_free()
+			star_nodes[k] = null
+			_stat("stars")
+			_gain(25)
+			hp = MAX_HP
+			_burst(sp, Color(1.0, 0.9, 0.3), 30)
+			_play("win")
+			_announce("כוכב %d מתוך 5!" % _stars_here())
+			if _stars_here() >= 5:
+				king_t = 4.0
+				toast = "כל הכוכבים אצלכם. מלך המפלצות בדרך!"
+				toast_t = 5.0
+			save_t = 1.0
+	if portal_node != null:
+		portal_node.rotation.y += dt * 0.6
+		if (portal_pos - pos).length() < 2.2:
+			riding = null
+			world_no += 1
+			_stat("worlds")
+			_new_world()
+			return
+	if fireworks > 0.0:
+		fireworks -= dt
+		if rng.randf() < dt * 6.0:
+			var a := rng.randf() * TAU
+			_burst(pos + Vector3(cos(a) * 7.0, rng.randf_range(4, 9), sin(a) * 7.0), Color.from_hsv(rng.randf(), 0.8, 1.0), 14)
+	var ms := _mission()
+	if float(stats.get(ms[1], 0)) >= ms[2]:
+		mission += 1
+		coins += int(ms[3])
+		_play("win")
+		_announce("משימה הושלמה!  +%d מטבעות" % ms[3])
+		toast = "המשימה הבאה: %s" % _mission()[0]
+		toast_t = 5.0
+		save_t = 2.0
+
+
 # -------------------------------------------------------------------- loop ----
 
 func _captured() -> bool:
@@ -2294,6 +2681,7 @@ func _process(delta: float) -> void:
 		_update_shots(dt)
 		_update_fuses(dt)
 		_update_stamp()
+		_update_goals(dt)
 	_update_bits(dt)
 
 	outline.visible = false
@@ -2344,6 +2732,7 @@ func _loading_step() -> void:
 	load_progress = float(ci) / (NCX * NCZ)
 	if ci >= NCX * NCZ:
 		dirty.clear()
+		_build_pickups()
 		state = State.PLAY
 		_update_player(0.0, false)
 
@@ -2377,7 +2766,18 @@ func _ui(h: String, touch: int) -> void:
 	if h.begins_with("slot:"):
 		_select(int(h.substr(5)))
 	elif h.begins_with("pal:"):
-		hotbar[sel] = PALETTE[int(h.substr(4))]
+		var want: int = PALETTE[int(h.substr(4))]
+		if not _own(want):
+			var price: int = PRICES[want]
+			if coins < price:
+				_say("חסרים עוד %d מטבעות" % (price - coins))
+				_play("undo")
+				return
+			coins -= price
+			owned[want] = true
+			_stat("bought")
+			_play("win")
+		hotbar[sel] = want
 		_say(NAMES[hotbar[sel]])
 		_play("click")
 		_open_palette(false)
@@ -2449,18 +2849,21 @@ func _new_world() -> void:
 	stamp_q.clear()
 	undo_stack.clear()
 	rec = PackedInt32Array()
+	portal_pos = Vector3.INF
+	king_t = 4.0
 	_generate()
+	_build_pickups()
+	_apply_time()
 	for ci in NCX * NCZ:
 		dirty[ci] = true
 	hp = MAX_HP
 	wave = 0
 	wave_t = 10.0
-	kills = 0
 	flying = false
 	_respawn()
 	_open_palette(false)
 	save_t = 1.0
-	_announce("עולם חדש!")
+	_announce("עולם %d: %s" % [world_no, WORLD_NAMES[(world_no - 1) % 4]])
 
 
 func _input(e: InputEvent) -> void:
@@ -2504,7 +2907,7 @@ func _input(e: InputEvent) -> void:
 			if not hit.is_empty():
 				var b: Vector3i = hit[0]
 				var id := _blk(b.x, b.y, b.z)
-				if id != BEDROCK:
+				if id != BEDROCK and _own(id):
 					hotbar[sel] = id
 					_say(NAMES[id])
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -2606,6 +3009,9 @@ func _save() -> void:
 		"v": 1, "blocks": blocks.compress(FileAccess.COMPRESSION_ZSTD), "pos": pos, "spawn": spawn,
 		"yaw": yaw, "pitch": pitch, "hotbar": hotbar, "sel": sel, "night": night,
 		"mobs_on": mobs_on, "kills": kills, "flying": flying,
+		"world_no": world_no, "coins": coins, "owned": owned.keys(), "stats": stats, "mission": mission,
+		"star_pos": star_pos, "star_got": star_got, "star_guard": star_guard, "coin_pos": coin_pos,
+		"portal": portal_pos,
 	})
 	f.close()
 
@@ -2641,6 +3047,23 @@ func _load() -> bool:
 	mobs_on = d["mobs_on"]
 	kills = int(d["kills"])
 	flying = d["flying"]
+	world_no = int(d.get("world_no", 1))
+	coins = int(d.get("coins", 0))
+	for k: int in d.get("owned", []):
+		owned[k] = true
+	stats = d.get("stats", {})
+	mission = int(d.get("mission", 0))
+	portal_pos = d.get("portal", Vector3.INF)
+	if d.has("star_pos"):
+		star_pos = d["star_pos"]
+		star_got = d["star_got"]
+		star_guard = d["star_guard"]
+		coin_pos = d["coin_pos"]
+	else:
+		_place_goals()
+	for i in 9:
+		if not _own(hotbar[i]):
+			hotbar[i] = START_BAR[i]
 	_apply_time()
 	return true
 
@@ -2686,6 +3109,7 @@ func _tone(f0: float, f1: float, dur: float, vol: float, noise: float = 0.0) -> 
 
 func _build_sounds() -> void:
 	var defs := {
+		"coin": _tone(1200, 1900, 0.09, 0.2),
 		"smash": _tone(160, 50, 0.3, 0.55, 0.5),
 		"bolt": _tone(2200, 300, 0.2, 0.3, 0.45),
 		"ice": _tone(1800, 2600, 0.15, 0.2),
