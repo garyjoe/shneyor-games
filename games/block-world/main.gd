@@ -259,6 +259,9 @@ class Hud:
 	func fly_rect() -> Rect2:
 		return Rect2(size.x - 170.0, 14.0, 156.0, 56.0)
 
+	func view_rect() -> Rect2:
+		return Rect2(size.x - 170.0, 80.0, 156.0, 50.0)
+
 	func undo_rect() -> Rect2:
 		return Rect2(size.x - 340.0, 14.0, 156.0, 56.0)
 
@@ -310,6 +313,8 @@ class Hud:
 				return "fly"
 			if undo_rect().has_point(p):
 				return "undo"
+			if view_rect().has_point(p):
+				return "view"
 			if (g.riding != null or g.near_veh != null) and ride_rect().has_point(p):
 				return "ride"
 			if p.distance_to(act_c()) < 90.0:
@@ -506,6 +511,7 @@ class Hud:
 				btn(mode_rect(), "בונים", Color(0.15, 0.6, 0.25, 0.85))
 			btn(fly_rect(), "הולכים" if g.flying else "עפים", Color(0.2, 0.3, 0.7, 0.8))
 			btn(undo_rect(), "ביטול", Color(0.2, 0.3, 0.7, 0.8))
+			btn(view_rect(), "מבט", Color(0.2, 0.3, 0.7, 0.8))
 			var held2: int = g.hotbar[g.sel]
 			var ac := act_c()
 			var acol := Color(0.15, 0.6, 0.25, 0.75)
@@ -590,7 +596,7 @@ class Hud:
 					"בוחרים מה מחזיקים ביד (1 עד 9 או גלגלת), וקליק שמאלי משתמש בו:",
 					"קוביה – בונים  ·  מכוש – חופרים  ·  נשק – תוקפים  ·  קסם – בניין שלם",
 					"קליק ימני – שוברים תמיד  ·  כל הקוביות והקסמים – E",
-					"תעופה – F  ·  ביטול – Z  ·  רכב – R  ·  עצירה – Esc",
+					"תעופה – F  ·  ביטול – Z  ·  רכב – R  ·  מבט מבפנים או מאחור – V",
 					"המטרה: למצוא 5 כוכבי זהב (החץ למעלה מראה לאן) ולנצח את מלך המפלצות!",
 					"מטבעות ממפלצות וממשימות קונים נשקים, רכבים וקסמים ב-E",
 				]
@@ -624,6 +630,14 @@ var sea_mats: Array[StandardMaterial3D] = []
 
 var cam: Camera3D
 var hand: Node3D
+var body: Node3D
+var body_head: Node3D
+var body_hand: Node3D
+var body_legs: Array[Node3D] = []
+var body_arms: Array[Node3D] = []
+var walk_t := 0.0
+var third := true
+var cam_back := 0.0
 var vehicles: Array[Veh] = []
 var riding: Veh = null
 var near_veh: Veh = null
@@ -909,6 +923,7 @@ func _build_scene() -> void:
 	add_child(cam)
 	hand = Node3D.new()
 	cam.add_child(hand)
+	_build_body()
 
 	# The open sea around the island, and its floor.
 	var sea_y := SEA + 0.88
@@ -1383,8 +1398,22 @@ func _update_player(dt: float, active: bool) -> void:
 	under_water = _blk(floori(pos.x), floori(pos.y + EYE), floori(pos.z)) == WATER
 
 	shake = maxf(shake - dt * 2.0, 0.0)
-	cam.position = pos + Vector3(0, EYE, 0) + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.25
+	var eye := pos + Vector3(0, EYE, 0)
 	cam.rotation = Vector3(pitch, yaw, 0)
+	cam_back = 0.0
+	if third:
+		# Stand behind the figure, and come closer rather than sink into a wall.
+		var back := cam.global_transform.basis.z
+		# A little over the right shoulder, so the figure does not hide what is aimed at.
+		eye += Vector3(0, 0.35, 0) + cam.global_transform.basis.x * 0.65
+		cam_back = 4.6
+		for i in range(1, 12):
+			var q := eye + back * (4.6 * i / 11.0)
+			if solid[_blk(floori(q.x), floori(q.y), floori(q.z))] == 1:
+				cam_back = maxf(4.6 * (i - 1) / 11.0 - 0.2, 0.3)
+				break
+		eye += back * cam_back
+	cam.position = eye + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.25
 
 	_update_hand(dt)
 
@@ -1394,7 +1423,21 @@ func _update_hand(dt: float) -> void:
 	var it := hotbar[sel]
 	if it != hand_item:
 		hand_item = it
-		for c in hand.get_children():
+		_fill_item(hand, it)
+		_fill_item(body_hand, it)
+	hand.visible = riding == null and not third
+	hand_kick = maxf(hand_kick - dt * 5.0, 0.0)
+	hand.position = Vector3(0.4, -0.3 + hand_kick * 0.06, -0.75 + hand_kick * 0.08)
+	hand.rotation = Vector3(0.12 + hand_kick * 0.5, 0.12, 0.0)
+	if it == W_SWORD or it == W_PICK or it == W_HAMMER or it == W_BOLT:
+		hand.rotation = Vector3(0.9 - hand_kick * 1.5, 0.3, 0.0)
+	_update_body(dt)
+
+
+## Builds the held thing, from a few small boxes, under the given node.
+func _fill_item(into: Node3D, it: int) -> void:
+	if true:
+		for c in into.get_children():
 			c.queue_free()
 		var steel := Color(0.8, 0.84, 0.92)
 		var dark := Color(0.14, 0.14, 0.18)
@@ -1437,13 +1480,77 @@ func _update_hand(dt: float) -> void:
 			mi.mesh = bm
 			mi.position = part[1]
 			mi.material_override = _bit_mat(part[2])
-			hand.add_child(mi)
-	hand.visible = riding == null
-	hand_kick = maxf(hand_kick - dt * 5.0, 0.0)
-	hand.position = Vector3(0.4, -0.3 + hand_kick * 0.06, -0.75 + hand_kick * 0.08)
-	hand.rotation = Vector3(0.12 + hand_kick * 0.5, 0.12, 0.0)
-	if it == W_SWORD or it == W_PICK or it == W_HAMMER or it == W_BOLT:
-		hand.rotation = Vector3(0.9 - hand_kick * 1.5, 0.3, 0.0)
+			into.add_child(mi)
+
+
+# --------------------------------------------------------------- character ----
+
+func _limb(parent: Node3D, pivot: Vector3, size: Vector3, offset: Vector3, color: Color) -> Node3D:
+	var n := Node3D.new()
+	n.position = pivot
+	parent.add_child(n)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = offset
+	mi.material_override = _bit_mat(color)
+	n.add_child(mi)
+	return n
+
+
+## The player's own figure, seen when the camera stands behind it.
+func _build_body() -> void:
+	var skin := Color(0.96, 0.76, 0.6)
+	var shirt := Color(1.0, 0.55, 0.15)
+	var pants := Color(0.2, 0.35, 0.72)
+	body = Node3D.new()
+	add_child(body)
+	for side in [-1.0, 1.0]:
+		var leg := _limb(body, Vector3(side * 0.13, 0.75, 0), Vector3(0.24, 0.6, 0.24), Vector3(0, -0.3, 0), pants)
+		_limb(leg, Vector3(0, -0.67, -0.03), Vector3(0.25, 0.16, 0.32), Vector3.ZERO, Color(0.15, 0.15, 0.2))
+		body_legs.append(leg)
+		var arm := _limb(body, Vector3(side * 0.37, 1.33, 0), Vector3(0.2, 0.42, 0.2), Vector3(0, -0.2, 0), shirt)
+		_limb(arm, Vector3(0, -0.5, 0), Vector3(0.19, 0.2, 0.19), Vector3.ZERO, skin)
+		body_arms.append(arm)
+	_limb(body, Vector3(0, 1.05, 0), Vector3(0.52, 0.6, 0.28), Vector3.ZERO, shirt)
+	_limb(body, Vector3(0, 1.0, -0.145), Vector3(0.2, 0.2, 0.02), Vector3.ZERO, Color(1.0, 0.9, 0.3))
+	body_head = _limb(body, Vector3(0, 1.36, 0), Vector3(0.42, 0.42, 0.42), Vector3(0, 0.21, 0), skin)
+	_limb(body_head, Vector3(0, 0.4, 0.02), Vector3(0.46, 0.14, 0.46), Vector3.ZERO, Color(0.2, 0.5, 0.9))
+	_limb(body_head, Vector3(0, 0.36, -0.28), Vector3(0.4, 0.05, 0.16), Vector3.ZERO, Color(0.2, 0.5, 0.9))
+	_limb(body_head, Vector3(0, 0.2, 0.2), Vector3(0.44, 0.3, 0.06), Vector3.ZERO, Color(0.35, 0.2, 0.1))
+	for side in [-1.0, 1.0]:
+		_limb(body_head, Vector3(side * 0.1, 0.24, -0.215), Vector3(0.08, 0.09, 0.02), Vector3.ZERO, Color(0.1, 0.1, 0.15))
+	_limb(body_head, Vector3(0, 0.1, -0.215), Vector3(0.16, 0.04, 0.02), Vector3.ZERO, Color(0.7, 0.3, 0.3))
+	body_hand = Node3D.new()
+	body_hand.position = Vector3(0, -0.62, -0.08)
+	body_hand.rotation.x = -PI * 0.5
+	body_hand.scale = Vector3.ONE * 1.5
+	body_arms[1].add_child(body_hand)
+
+
+func _update_body(dt: float) -> void:
+	body.visible = third or riding != null
+	if not body.visible:
+		return
+	var moving := Vector2(vel.x, vel.z).length()
+	var sit := riding != null
+	if sit:
+		body.position = riding.pos + Vector3(0, [0.75, 0.75, 0.2][riding.kind], 0.0)
+		body.rotation.y = riding.yaw
+	else:
+		body.position = pos
+		body.rotation.y = yaw
+		if on_ground or flying:
+			walk_t += dt * moving * 2.2
+	var swing := sin(walk_t) * clampf(moving / 4.0, 0.0, 1.0) * 0.8
+	for i in 2:
+		var dirn := 1.0 if i == 0 else -1.0
+		body_legs[i].rotation.x = PI * 0.5 if sit else swing * dirn
+		body_arms[i].rotation.x = 1.2 if sit else -swing * dirn
+	# The right arm lifts whatever it holds and swings when it is used.
+	body_arms[1].rotation.x = 1.25 + hand_kick * 0.9 if not sit else 1.2
+	body_head.rotation.x = clampf(pitch * 0.6, -0.6, 0.6) if not sit else 0.0
 
 
 # ---------------------------------------------------------------- vehicles ----
@@ -1647,6 +1754,8 @@ func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 	var it := hotbar[sel]
 	if riding != null:
 		o = riding.pos + Vector3(0, 1.6, 0)
+	else:
+		o += d * cam_back
 	if it == W_PICK:
 		dig = true
 	elif it >= 200 and it < 300 and not dig:
@@ -2686,7 +2795,7 @@ func _process(delta: float) -> void:
 
 	outline.visible = false
 	if not touch_mode and active and (hotbar[sel] < 200 or hotbar[sel] == W_PICK):
-		var hit := _raycast(cam.position, _aim(), REACH)
+		var hit := _raycast(cam.position + _aim() * cam_back, _aim(), REACH)
 		if not hit.is_empty():
 			outline.visible = true
 			outline.position = Vector3(hit[0])
@@ -2799,6 +2908,9 @@ func _ui(h: String, touch: int) -> void:
 				_toggle_fly()
 			"undo":
 				_undo()
+			"view":
+				third = not third
+				_play("click")
 			"act":
 				act_touch = touch
 				hold_t = 0.3
@@ -2926,6 +3038,9 @@ func _input(e: InputEvent) -> void:
 			_toggle_ride()
 		elif k == KEY_F and riding == null:
 			_toggle_fly()
+		elif k == KEY_V:
+			third = not third
+			_play("click")
 		elif k == KEY_Z:
 			_undo()
 		elif k == KEY_SPACE:
@@ -3008,7 +3123,7 @@ func _save() -> void:
 	f.store_var({
 		"v": 1, "blocks": blocks.compress(FileAccess.COMPRESSION_ZSTD), "pos": pos, "spawn": spawn,
 		"yaw": yaw, "pitch": pitch, "hotbar": hotbar, "sel": sel, "night": night,
-		"mobs_on": mobs_on, "kills": kills, "flying": flying,
+		"mobs_on": mobs_on, "kills": kills, "flying": flying, "third": third,
 		"world_no": world_no, "coins": coins, "owned": owned.keys(), "stats": stats, "mission": mission,
 		"star_pos": star_pos, "star_got": star_got, "star_guard": star_guard, "coin_pos": coin_pos,
 		"portal": portal_pos,
@@ -3047,6 +3162,7 @@ func _load() -> bool:
 	mobs_on = d["mobs_on"]
 	kills = int(d["kills"])
 	flying = d["flying"]
+	third = d.get("third", true)
 	world_no = int(d.get("world_no", 1))
 	coins = int(d.get("coins", 0))
 	for k: int in d.get("owned", []):
