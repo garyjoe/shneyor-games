@@ -4,12 +4,12 @@ extends Node3D
 ## and fight waves of cube monsters with a sword, a blaster and bombs.
 ## The whole scene, the textures and the sounds are built from code.
 
-const SX := 96
-const SZ := 96
+const SX := 192
+const SZ := 192
 const SY := 48
 const CH := 16
-const NCX := 6
-const NCZ := 6
+const NCX := 12
+const NCZ := 12
 const SEA := 11
 const GRAVITY := 26.0
 const JUMP := 8.4
@@ -66,6 +66,9 @@ const W_HAMMER := 204
 const W_FREEZE := 205
 const W_ROCKET := 206
 const W_BOLT := 207
+const V_CAR := 300
+const V_PLANE := 301
+const V_BOAT := 302
 
 const NAMES := {
 	GRASS: "דשא", DIRT: "אדמה", STONE: "אבן", SAND: "חול", LOG: "גזע", LEAVES: "עלים",
@@ -78,10 +81,11 @@ const NAMES := {
 	W_PICK: "מכוש – חופרים ושוברים", W_SWORD: "חרב", W_BLASTER: "רובה קסם", W_BOMB: "פצצה",
 	W_HAMMER: "פטיש ענק – מעיף את כל מי שקרוב", W_FREEZE: "קרן קרח – מקפיאה אויבים",
 	W_ROCKET: "משגר טילים – מתפוצץ בלי לשבור קוביות", W_BOLT: "מטה ברק – ברק שקופץ בין אויבים",
+	V_CAR: "מכונית – נוסעים ודורסים מפלצות", V_PLANE: "מטוס – טסים בשמיים", V_BOAT: "סירה – שטים על המים",
 }
 const SHORT := {
 	ST_HOUSE: "בית", ST_TOWER: "מגדל", ST_TREE: "עץ ענק", ST_RAINBOW: "קשת בענן",
-	ST_PYRAMID: "פירמידה", W_PICK: "מכוש", W_HAMMER: "פטיש ענק", W_FREEZE: "קרן קרח", W_ROCKET: "טילים", W_BOLT: "מטה ברק", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
+	ST_PYRAMID: "פירמידה", V_CAR: "מכונית", V_PLANE: "מטוס", V_BOAT: "סירה", W_PICK: "מכוש", W_HAMMER: "פטיש ענק", W_FREEZE: "קרן קרח", W_ROCKET: "טילים", W_BOLT: "מטה ברק", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
 }
 const COLORS := {
 	GRASS: Color(0.36, 0.72, 0.25), DIRT: Color(0.55, 0.38, 0.22), STONE: Color(0.55, 0.56, 0.6),
@@ -97,7 +101,7 @@ const COLORS := {
 const RAINBOW_IDS := [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE]
 const PALETTE := [
 	W_PICK, W_SWORD, W_BLASTER, W_BOMB, W_HAMMER, W_FREEZE, W_ROCKET, W_BOLT, BOOM, TRAMP,
-	LAMP, ST_HOUSE, ST_TOWER, ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND,
+	V_CAR, V_PLANE, V_BOAT, LAMP, ST_HOUSE, ST_TOWER, ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND,
 	LOG, LEAVES, PLANKS, BRICK, SBRICK, GLASS, WATER, SNOW, GOLD, GEM,
 	RAINBOW, BLACK,
 	RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK,
@@ -164,6 +168,17 @@ class Shot:
 	var life := 3.0
 
 
+class Veh:
+	var node: Node3D
+	var kind := 0   # 0 car, 1 plane, 2 boat
+	var pos: Vector3
+	var yaw := 0.0
+	var speed := 0.0
+	var vy := 0.0
+	var ground := false
+	var spin: Array[Node3D] = []
+
+
 class Bit:
 	var node: MeshInstance3D
 	var vel: Vector3
@@ -218,6 +233,9 @@ class Hud:
 	func undo_rect() -> Rect2:
 		return Rect2(size.x - 340.0, 14.0, 156.0, 56.0)
 
+	func ride_rect() -> Rect2:
+		return Rect2(size.x * 0.5 - 150.0, 86.0, 300.0, 58.0)
+
 	func act_c() -> Vector2:
 		return Vector2(size.x - 112.0, size.y - 205.0)
 
@@ -231,12 +249,12 @@ class Hud:
 		return Vector2(160.0, size.y - 240.0)
 
 	func panel_rect() -> Rect2:
-		var s := Vector2(PAL_COLS * 88.0 + 40.0, 600.0)
+		var s := Vector2(PAL_COLS * 88.0 + 40.0, 656.0)
 		return Rect2((size - s) * 0.5, s)
 
 	func cell_rect(i: int) -> Rect2:
 		var p := panel_rect().position
-		return Rect2(p.x + 20.0 + (i % PAL_COLS) * 88.0, p.y + 72.0 + (i / PAL_COLS) * 106.0, 88.0, 106.0)
+		return Rect2(p.x + 20.0 + (i % PAL_COLS) * 88.0, p.y + 68.0 + (i / PAL_COLS) * 100.0, 88.0, 100.0)
 
 	func pbtn_rect(k: int) -> Rect2:
 		var p := panel_rect()
@@ -263,6 +281,8 @@ class Hud:
 				return "fly"
 			if undo_rect().has_point(p):
 				return "undo"
+			if (g.riding != null or g.near_veh != null) and ride_rect().has_point(p):
+				return "ride"
 			if p.distance_to(act_c()) < 90.0:
 				return "act"
 			if p.distance_to(jump_c()) < 72.0:
@@ -291,6 +311,23 @@ class Hud:
 				draw_rect(r, Color(0.6, 0.85, 1.0, 0.5))
 			var tile := it * 3 + 1
 			draw_texture_rect_region(g.atlas, r, Rect2((tile % 16) * 16, (tile / 16) * 16, 16, 16))
+			return
+		if it >= 300:
+			draw_rect(r, Color(0.1, 0.4, 0.5))
+			if it == V_CAR:
+				draw_rect(Rect2(c + Vector2(-u * 0.38, -u * 0.02), Vector2(u * 0.76, u * 0.22)), Color(0.9, 0.2, 0.2))
+				draw_rect(Rect2(c + Vector2(-u * 0.2, -u * 0.22), Vector2(u * 0.4, u * 0.22)), Color(0.75, 0.92, 1.0))
+				draw_circle(c + Vector2(-u * 0.22, u * 0.22), u * 0.11, Color(0.1, 0.1, 0.12))
+				draw_circle(c + Vector2(u * 0.22, u * 0.22), u * 0.11, Color(0.1, 0.1, 0.12))
+			elif it == V_PLANE:
+				draw_rect(Rect2(c + Vector2(-u * 0.4, -u * 0.07), Vector2(u * 0.8, u * 0.16)), Color(0.95, 0.95, 1.0))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.05, 0), c + Vector2(u * 0.12, 0), c + Vector2(-u * 0.12, u * 0.38), c + Vector2(-u * 0.24, u * 0.38)]), Color(0.2, 0.45, 0.95))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.05, 0), c + Vector2(u * 0.12, 0), c + Vector2(-u * 0.12, -u * 0.38), c + Vector2(-u * 0.24, -u * 0.38)]), Color(0.2, 0.45, 0.95))
+				draw_rect(Rect2(c + Vector2(-u * 0.42, -u * 0.2), Vector2(u * 0.08, u * 0.4)), Color(0.9, 0.2, 0.2))
+			else:
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.4, u * 0.08), c + Vector2(u * 0.4, u * 0.08), c + Vector2(u * 0.26, u * 0.32), c + Vector2(-u * 0.26, u * 0.32)]), Color(0.6, 0.38, 0.2))
+				draw_line(c + Vector2(0, u * 0.08), c + Vector2(0, -u * 0.38), Color(0.4, 0.25, 0.12), u * 0.06)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(u * 0.04, -u * 0.36), c + Vector2(u * 0.34, 0), c + Vector2(u * 0.04, 0)]), Color.WHITE)
 			return
 		if it >= 200:
 			draw_rect(r, Color(0.2, 0.35, 0.3) if it == W_PICK else Color(0.45, 0.12, 0.15))
@@ -392,9 +429,16 @@ class Hud:
 		if g.big_t > 0.0:
 			txt(Vector2(size.x * 0.5, size.y * 0.3), g.big, 60, Color(1, 0.9, 0.3, minf(g.big_t * 2.0, 1.0)))
 
+		if not g.menu and not g.palette_open:
+			if g.riding != null:
+				btn(ride_rect(), "יורדים מהרכב" if g.touch_mode else "R – יורדים מהרכב", Color(0.1, 0.5, 0.6, 0.9))
+			elif g.near_veh != null:
+				btn(ride_rect(), "עולים לרכב" if g.touch_mode else "R – עולים לרכב", Color(0.1, 0.5, 0.6, 0.9))
 		if g.touch_mode:
 			var held: int = g.hotbar[g.sel]
-			if held == W_PICK:
+			if held >= 300:
+				btn(mode_rect(), "רכב", Color(0.1, 0.5, 0.6, 0.85))
+			elif held == W_PICK:
 				btn(mode_rect(), "חופרים", Color(0.8, 0.35, 0.1, 0.85))
 			elif held >= 200:
 				btn(mode_rect(), "נלחמים!", Color(0.75, 0.2, 0.25, 0.85))
@@ -408,7 +452,10 @@ class Hud:
 			var ac := act_c()
 			var acol := Color(0.15, 0.6, 0.25, 0.75)
 			var aword := "בנה"
-			if held2 == W_PICK:
+			if held2 >= 300:
+				acol = Color(0.1, 0.5, 0.6, 0.8)
+				aword = "רכב"
+			elif held2 == W_PICK:
 				acol = Color(0.8, 0.35, 0.1, 0.75)
 				aword = "חפור"
 			elif held2 >= 200:
@@ -448,12 +495,12 @@ class Hud:
 			for i in PALETTE.size():
 				var it: int = PALETTE[i]
 				var cr := cell_rect(i)
-				var ir := Rect2(cr.position + Vector2(14, 6), Vector2(60, 60))
+				var ir := Rect2(cr.position + Vector2(14, 4), Vector2(60, 60))
 				if it == g.hotbar[g.sel]:
 					draw_rect(ir.grow(5), Color(1, 0.85, 0.3))
 				item(ir, it)
 				var nm: String = SHORT.get(it, NAMES[it])
-				txt(Vector2(cr.get_center().x, cr.position.y + 84), nm, 17, Color.WHITE)
+				txt(Vector2(cr.get_center().x, cr.position.y + 80), nm, 17, Color.WHITE)
 			btn(pbtn_rect(0), "בטוח? שוב!" if g.confirm_new > 0.0 else "עולם חדש", Color(0.7, 0.25, 0.25, 0.9))
 			btn(pbtn_rect(1), "יום" if g.night else "לילה", Color(0.2, 0.3, 0.7, 0.9))
 			btn(pbtn_rect(2), "אויבים: כן" if g.mobs_on else "אויבים: לא", Color(0.5, 0.25, 0.6, 0.9))
@@ -469,7 +516,7 @@ class Hud:
 					"בוחרים למטה מה מחזיקים ביד: קוביה, מכוש, נשק או קסם",
 					"הכפתור הגדול מימין משתמש בו: בונה, חופר או תוקף",
 					"הנשק מכוון לבד אל המפלצת הקרובה  ·  החץ – קפיצה",
-					"+ פותח את כל הקוביות, הקסמים והנשקים",
+					"+ פותח הכול: קוביות, קסמים, נשקים ורכבים",
 				]
 			else:
 				lines = [
@@ -477,7 +524,7 @@ class Hud:
 					"בוחרים מה מחזיקים ביד (1 עד 9 או גלגלת), וקליק שמאלי משתמש בו:",
 					"קוביה – בונים  ·  מכוש – חופרים  ·  נשק – תוקפים  ·  קסם – בניין שלם",
 					"קליק ימני – שוברים תמיד  ·  כל הקוביות והקסמים – E",
-					"תעופה – F  ·  ביטול – Z  ·  עצירה – Esc",
+					"תעופה – F  ·  ביטול – Z  ·  רכב – R  ·  עצירה – Esc",
 					"מפלצות מגיעות בגלים – חרב, רובה קסם ופצצות ינצחו אותן!",
 				]
 			for i in lines.size():
@@ -503,13 +550,16 @@ var atlas: ImageTexture
 var block_mat: ShaderMaterial
 var water_mat: StandardMaterial3D
 var sky_mat: ProceduralSkyMaterial
+var scene_env: Environment
 var clouds: Array[Node3D] = []
 var cloud_mat: StandardMaterial3D
 var sea_mats: Array[StandardMaterial3D] = []
 
 var cam: Camera3D
-var hand: MeshInstance3D
-var hand_mat: StandardMaterial3D
+var hand: Node3D
+var vehicles: Array[Veh] = []
+var riding: Veh = null
+var near_veh: Veh = null
 var hand_item := -1
 var hand_kick := 0.0
 var outline: MeshInstance3D
@@ -524,7 +574,7 @@ var under_water := false
 var shake := 0.0
 var last_space := -10.0
 
-var hotbar: Array[int] = [W_PICK, W_SWORD, W_BLASTER, W_BOMB, GRASS, PLANKS, BRICK, BOOM, ST_HOUSE]
+var hotbar: Array[int] = [W_PICK, W_SWORD, W_BLASTER, W_BOMB, GRASS, PLANKS, BRICK, V_CAR, ST_HOUSE]
 var sel := 4
 var last_sel := 4
 var palette_open := false
@@ -741,6 +791,7 @@ func _build_scene() -> void:
 
 	for i in NCX * NCZ:
 		var mi := MeshInstance3D.new()
+		mi.visibility_range_end = 130.0
 		add_child(mi)
 		chunks.append(mi)
 
@@ -750,6 +801,10 @@ func _build_scene() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
+	env.fog_enabled = true
+	env.fog_density = 0.0035
+	env.fog_sky_affect = 0.0
+	scene_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -759,9 +814,7 @@ func _build_scene() -> void:
 	cam.near = 0.05
 	cam.far = 600.0
 	add_child(cam)
-	hand = MeshInstance3D.new()
-	hand_mat = _unshaded(Color.WHITE)
-	hand.material_override = hand_mat
+	hand = Node3D.new()
 	cam.add_child(hand)
 
 	# The open sea around the island, and its floor.
@@ -838,6 +891,7 @@ func _apply_time() -> void:
 	else:
 		sky_mat.sky_top_color = Color(0.22, 0.5, 0.95)
 		sky_mat.sky_horizon_color = Color(0.68, 0.85, 1.0)
+	scene_env.fog_light_color = sky_mat.sky_horizon_color
 	sky_mat.ground_bottom_color = sky_mat.sky_horizon_color
 	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
 
@@ -911,7 +965,7 @@ func _generate() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.randi()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.02
+	noise.frequency = 0.011
 	noise.fractal_octaves = 3
 	var hs := PackedInt32Array()
 	hs.resize(SX * SZ)
@@ -921,7 +975,15 @@ func _generate() -> void:
 			var dz := (z - SZ * 0.5) / (SZ * 0.5)
 			var d := sqrt(dx * dx + dz * dz)
 			var n := noise.get_noise_2d(x, z)
-			var h := clampi(roundi(SEA + 4.0 + n * 10.0 - smoothstep(0.55, 1.0, d) * 17.0), 2, SY - 16)
+			# Mostly one flat level, with hills and lakes here and there and a wide meadow in the middle.
+			var land := SEA + 3.0
+			if n > 0.2:
+				land += (n - 0.2) * 36.0
+			elif n < -0.36:
+				land += (n + 0.36) * 30.0
+			var mid := smoothstep(30.0, 16.0, Vector2(x - SX / 2, z - SZ / 2).length())
+			land = lerpf(land, SEA + 3.0, mid)
+			var h := clampi(roundi(land - smoothstep(0.72, 1.0, d) * 20.0), 2, SY - 16)
 			hs[z * SX + x] = h
 			var beach := h <= SEA + 1
 			for y in h + 1:
@@ -935,11 +997,11 @@ func _generate() -> void:
 				blocks[(y * SZ + z) * SX + x] = id
 			for y in range(h + 1, SEA + 1):
 				blocks[(y * SZ + z) * SX + x] = WATER
-	for i in 110:
+	for i in 320:
 		var x := rng.randi_range(4, SX - 5)
 		var z := rng.randi_range(4, SZ - 5)
 		var h := hs[z * SX + x]
-		if blocks[(h * SZ + z) * SX + x] != GRASS or Vector2(x - SX / 2, z - SZ / 2).length() < 7.0:
+		if blocks[(h * SZ + z) * SX + x] != GRASS or Vector2(x - SX / 2, z - SZ / 2).length() < 10.0:
 			continue
 		var th := rng.randi_range(4, 6)
 		for y in range(h + 1, h + 1 + th):
@@ -1123,6 +1185,7 @@ func _move_input() -> Vector2:
 
 
 func _respawn() -> void:
+	riding = null
 	pos = spawn
 	vel = Vector3.ZERO
 	while _blocked(pos, PW, PH) and pos.y < SY + 2:
@@ -1130,6 +1193,10 @@ func _respawn() -> void:
 
 
 func _update_player(dt: float, active: bool) -> void:
+	_update_vehicles(dt, active)
+	if riding != null:
+		_update_hand(dt)
+		return
 	while _blocked(pos, PW, PH) and pos.y < SY + 2:
 		pos.y += 1.0
 	var inp := _move_input() if active else Vector2.ZERO
@@ -1197,46 +1264,242 @@ func _update_player(dt: float, active: bool) -> void:
 	cam.position = pos + Vector3(0, EYE, 0) + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.25
 	cam.rotation = Vector3(pitch, yaw, 0)
 
-	# What the hand holds.
+	_update_hand(dt)
+
+
+## The thing held in front of the camera, built from a few small boxes.
+func _update_hand(dt: float) -> void:
 	var it := hotbar[sel]
 	if it != hand_item:
 		hand_item = it
-		var bm := BoxMesh.new()
-		var c := Color(0.5, 0.3, 0.8)
-		bm.size = Vector3.ONE * 0.16
-		if it == W_PICK:
-			bm.size = Vector3(0.05, 0.05, 0.55)
-			c = Color(0.7, 0.5, 0.25)
-		elif it == W_SWORD:
-			bm.size = Vector3(0.045, 0.045, 0.6)
-			c = Color(0.85, 0.9, 1.0)
-		elif it == W_BLASTER:
-			bm.size = Vector3(0.08, 0.1, 0.3)
-			c = Color(0.3, 0.9, 1.0)
-		elif it == W_BOMB:
-			bm.size = Vector3.ONE * 0.15
-			c = Color(0.12, 0.12, 0.15)
-		elif it == W_HAMMER:
-			bm.size = Vector3(0.16, 0.16, 0.42)
-			c = Color(0.75, 0.78, 0.85)
-		elif it == W_FREEZE:
-			bm.size = Vector3(0.08, 0.1, 0.3)
-			c = Color(0.85, 0.95, 1.0)
-		elif it == W_ROCKET:
-			bm.size = Vector3(0.13, 0.13, 0.42)
-			c = Color(0.4, 0.55, 0.3)
-		elif it == W_BOLT:
-			bm.size = Vector3(0.04, 0.04, 0.5)
-			c = Color(1.0, 0.9, 0.2)
-		elif it < 100:
-			c = COLORS[it]
-			if it == RAINBOW:
-				c = COLORS[PINK]
-		hand.mesh = bm
-		hand_mat.albedo_color = c
+		for c in hand.get_children():
+			c.queue_free()
+		var steel := Color(0.8, 0.84, 0.92)
+		var dark := Color(0.14, 0.14, 0.18)
+		var wood := Color(0.6, 0.4, 0.2)
+		var parts: Array = [[Vector3.ONE * 0.16, Vector3.ZERO, Color(0.5, 0.3, 0.8)]]
+		match it:
+			W_PICK:
+				parts = [[Vector3(0.04, 0.04, 0.5), Vector3.ZERO, wood], [Vector3(0.34, 0.05, 0.07), Vector3(0, 0, -0.24), steel]]
+			W_SWORD:
+				parts = [[Vector3(0.03, 0.07, 0.55), Vector3(0, 0, -0.3), steel], [Vector3(0.17, 0.04, 0.04), Vector3(0, 0, -0.02), Color(1.0, 0.8, 0.2)],
+					[Vector3(0.035, 0.035, 0.14), Vector3(0, 0, 0.07), wood]]
+			W_BLASTER, W_FREEZE:
+				var body := Color(0.15, 0.5, 0.65) if it == W_BLASTER else Color(0.75, 0.88, 1.0)
+				var glow := Color(0.6, 1.0, 1.0) if it == W_BLASTER else Color.WHITE
+				parts = [[Vector3(0.07, 0.09, 0.34), Vector3.ZERO, body], [Vector3(0.04, 0.04, 0.22), Vector3(0, 0.015, -0.27), dark],
+					[Vector3(0.06, 0.06, 0.04), Vector3(0, 0.015, -0.39), glow], [Vector3(0.055, 0.15, 0.07), Vector3(0, -0.11, 0.09), dark],
+					[Vector3(0.02, 0.035, 0.05), Vector3(0, 0.062, -0.1), Color(1.0, 0.85, 0.2)], [Vector3(0.06, 0.075, 0.13), Vector3(0, -0.015, 0.23), dark],
+					[Vector3(0.03, 0.03, 0.2), Vector3(0, -0.06, -0.08), glow]]
+				if it == W_FREEZE:
+					parts.append([Vector3(0.1, 0.1, 0.12), Vector3(0, 0.09, 0.06), Color(0.5, 0.75, 1.0)])
+			W_ROCKET:
+				parts = [[Vector3(0.13, 0.13, 0.5), Vector3.ZERO, Color(0.4, 0.55, 0.3)], [Vector3(0.1, 0.1, 0.1), Vector3(0, 0, -0.3), Color(0.95, 0.3, 0.2)],
+					[Vector3(0.16, 0.16, 0.05), Vector3(0, 0, 0.24), dark], [Vector3(0.05, 0.14, 0.06), Vector3(0, -0.13, 0.02), dark],
+					[Vector3(0.03, 0.06, 0.1), Vector3(0, 0.09, -0.08), dark]]
+			W_HAMMER:
+				parts = [[Vector3(0.045, 0.045, 0.5), Vector3.ZERO, wood], [Vector3(0.22, 0.16, 0.16), Vector3(0, 0, -0.24), steel]]
+			W_BOLT:
+				parts = [[Vector3(0.03, 0.03, 0.45), Vector3.ZERO, wood], [Vector3(0.09, 0.09, 0.09), Vector3(0, 0, -0.26), Color(1.0, 0.9, 0.2)]]
+			W_BOMB:
+				parts = [[Vector3.ONE * 0.15, Vector3.ZERO, dark], [Vector3(0.03, 0.08, 0.03), Vector3(0, 0.11, 0), Color(1.0, 0.8, 0.2)]]
+			_:
+				if it < 100:
+					parts[0][2] = COLORS[PINK] if it == RAINBOW else COLORS[it]
+				elif it >= 300:
+					parts[0][2] = Color(0.1, 0.5, 0.6)
+		for part: Array in parts:
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = part[0]
+			mi.mesh = bm
+			mi.position = part[1]
+			mi.material_override = _bit_mat(part[2])
+			hand.add_child(mi)
+	hand.visible = riding == null
 	hand_kick = maxf(hand_kick - dt * 5.0, 0.0)
-	hand.position = Vector3(0.46, -0.36 + hand_kick * 0.08, -0.8 - hand_kick * 0.12)
-	hand.rotation = Vector3(0.35 - hand_kick * 1.3, 0.25 + hand_kick * 0.6, 0.0)
+	hand.position = Vector3(0.4, -0.3 + hand_kick * 0.06, -0.75 + hand_kick * 0.08)
+	hand.rotation = Vector3(0.12 + hand_kick * 0.5, 0.12, 0.0)
+	if it == W_SWORD or it == W_PICK or it == W_HAMMER or it == W_BOLT:
+		hand.rotation = Vector3(0.9 - hand_kick * 1.5, 0.3, 0.0)
+
+
+# ---------------------------------------------------------------- vehicles ----
+
+func _vpart(v: Veh, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = at
+	mi.material_override = _bit_mat(color)
+	v.node.add_child(mi)
+	return mi
+
+
+func _spawn_vehicle(kind: int, at: Vector3) -> void:
+	if vehicles.size() >= 6:
+		var old: Veh = vehicles[0] if vehicles[0] != riding else vehicles[1]
+		old.node.queue_free()
+		vehicles.erase(old)
+	var v := Veh.new()
+	v.kind = kind
+	v.pos = at
+	v.yaw = yaw
+	v.node = Node3D.new()
+	add_child(v.node)
+	var dark := Color(0.1, 0.1, 0.12)
+	var glass := Color(0.75, 0.92, 1.0)
+	if kind == 0:
+		_vpart(v, Vector3(1.5, 0.5, 2.7), Vector3(0, 0.55, 0), Color(0.9, 0.2, 0.2))
+		_vpart(v, Vector3(1.3, 0.5, 1.3), Vector3(0, 1.05, 0.2), glass)
+		_vpart(v, Vector3(1.34, 0.08, 1.34), Vector3(0, 1.32, 0.2), Color(0.7, 0.12, 0.12))
+		for sx in [-0.75, 0.75]:
+			for sz in [-0.85, 0.85]:
+				v.spin.append(_vpart(v, Vector3(0.25, 0.6, 0.6), Vector3(sx, 0.3, sz), dark))
+			_vpart(v, Vector3(0.3, 0.16, 0.06), Vector3(sx * 0.65, 0.62, -1.36), Color(1.0, 0.95, 0.5))
+	elif kind == 1:
+		_vpart(v, Vector3(0.9, 0.8, 3.2), Vector3(0, 0.7, 0), Color(0.95, 0.95, 1.0))
+		_vpart(v, Vector3(0.7, 0.4, 0.9), Vector3(0, 1.2, -0.4), glass)
+		_vpart(v, Vector3(4.6, 0.12, 1.0), Vector3(0, 0.75, -0.2), Color(0.2, 0.45, 0.95))
+		_vpart(v, Vector3(1.8, 0.1, 0.6), Vector3(0, 0.9, 1.4), Color(0.2, 0.45, 0.95))
+		_vpart(v, Vector3(0.12, 0.8, 0.6), Vector3(0, 1.4, 1.4), Color(0.9, 0.2, 0.2))
+		_vpart(v, Vector3(0.3, 0.3, 0.3), Vector3(0, 0.7, -1.7), Color(0.9, 0.2, 0.2))
+		v.spin.append(_vpart(v, Vector3(1.5, 0.12, 0.06), Vector3(0, 0.7, -1.88), dark))
+		for sx in [-0.5, 0.5]:
+			_vpart(v, Vector3(0.15, 0.35, 0.35), Vector3(sx, 0.18, -0.4), dark)
+	else:
+		_vpart(v, Vector3(1.5, 0.45, 3.0), Vector3(0, 0.25, 0), Color(0.6, 0.38, 0.2))
+		_vpart(v, Vector3(1.1, 0.1, 2.4), Vector3(0, 0.5, 0), Color(0.8, 0.6, 0.35))
+		_vpart(v, Vector3(0.9, 0.4, 0.5), Vector3(0, 0.3, -1.7), Color(0.6, 0.38, 0.2))
+		_vpart(v, Vector3(0.1, 2.4, 0.1), Vector3(0, 1.7, -0.2), Color(0.4, 0.25, 0.12))
+		_vpart(v, Vector3(0.06, 1.6, 1.3), Vector3(0, 1.95, 0.5), Color.WHITE)
+	vehicles.append(v)
+	_play("magic")
+	_say("רכב מוכן! מתקרבים אליו ו%s" % ("נוגעים ב\"עולים לרכב\"" if touch_mode else "לוחצים R"))
+
+
+func _toggle_ride() -> void:
+	if riding != null:
+		var side := Vector3(cos(riding.yaw), 0, -sin(riding.yaw))
+		pos = riding.pos + side * 1.7 + Vector3(0, 0.6, 0)
+		if _blocked(pos, PW, PH):
+			pos = riding.pos + Vector3(0, 1.8, 0)
+		vel = Vector3.ZERO
+		riding.speed = 0.0
+		riding = null
+		pitch = -0.1
+		_play("click")
+	elif near_veh != null:
+		riding = near_veh
+		flying = false
+		_play("click")
+		_say("ג'ויסטיק – נוסעים ופונים" if touch_mode else "W/S – נוסעים  ·  A/D – פונים")
+		if riding.kind == 1:
+			_say("קפיצה – עולים  ·  החץ למטה – יורדים" if touch_mode else "רווח – עולים  ·  Shift – יורדים")
+
+
+func _update_vehicles(dt: float, active: bool) -> void:
+	near_veh = null
+	var best := 5.0
+	for v in vehicles:
+		var inp := Vector2.ZERO
+		var up := false
+		var down := false
+		if v == riding and active:
+			inp = _move_input()
+			up = Input.is_physical_key_pressed(KEY_SPACE) or jump_touch >= 0
+			down = Input.is_physical_key_pressed(KEY_SHIFT) or down_touch >= 0
+		_drive(v, dt, inp, up, down)
+		v.node.position = v.pos
+		v.node.rotation.y = v.yaw
+		for w in v.spin:
+			if v.kind == 1:
+				w.rotation.z += dt * (6.0 + absf(v.speed) * 2.0)
+			else:
+				w.rotation.x -= v.speed * dt * 3.0
+		var dist := v.pos.distance_to(pos)
+		if riding == null and dist < best:
+			best = dist
+			near_veh = v
+	if riding == null:
+		return
+	# Driving over monsters knocks them flying.
+	var fwd := Vector3(-sin(riding.yaw), 0, -cos(riding.yaw))
+	if absf(riding.speed) > 5.0:
+		for m in mobs.duplicate():
+			if (m.pos - riding.pos).length() < 1.7 + m.size * 0.5:
+				_hurt_mob(m, 4, fwd * signf(riding.speed) * 10.0 + Vector3(0, 8, 0))
+	pos = riding.pos
+	vel = Vector3.ZERO
+	yaw = riding.yaw
+	under_water = false
+	# The camera follows from behind and above, and comes closer rather than sink into a hill.
+	var target := riding.pos + Vector3(0, 1.4, 0)
+	var back := (-fwd * 6.5 + Vector3(0, 2.8, 0))
+	var k := 1.0
+	for i in range(1, 9):
+		var q := target + back * (i / 8.0)
+		if solid[_blk(floori(q.x), floori(q.y), floori(q.z))] == 1:
+			k = maxf((i - 1) / 8.0, 0.15)
+			break
+	shake = maxf(shake - dt * 2.0, 0.0)
+	cam.position = cam.position.lerp(target + back * k, minf(1.0, dt * 8.0))
+	cam.look_at(target + fwd * 2.0, Vector3.UP)
+
+
+func _drive(v: Veh, dt: float, inp: Vector2, up: bool, down: bool) -> void:
+	var top: float = [14.0, 20.0, 11.0][v.kind]
+	var here := _blk(floori(v.pos.x), floori(v.pos.y + 0.3), floori(v.pos.z))
+	var below := _blk(floori(v.pos.x), floori(v.pos.y - 0.2), floori(v.pos.z))
+	var afloat := here == WATER or below == WATER
+	var want := inp.y * top
+	if want < 0.0:
+		want *= 0.45
+	if v.kind == 0 and here == WATER:
+		want *= 0.25
+	if v.kind == 2 and not afloat:
+		want *= 0.15
+	v.speed = move_toward(v.speed, want, (12.0 if inp.y != 0.0 else 7.0) * dt)
+	var grip := clampf(absf(v.speed) / 4.0, 0.0, 1.0)
+	v.yaw -= inp.x * dt * 2.1 * grip * (1.0 if v.speed >= 0.0 else -1.0)
+	var fwd := Vector3(-sin(v.yaw), 0, -cos(v.yaw))
+	if v.kind == 1 and absf(v.speed) > 5.0:
+		v.vy = lerpf(v.vy, ((1.0 if up else 0.0) - (1.0 if down else 0.0)) * 7.0, minf(1.0, dt * 4.0))
+	elif v.kind == 2 and afloat:
+		v.vy = 2.0 if _blk(floori(v.pos.x), floori(v.pos.y + 0.45), floori(v.pos.z)) == WATER else 0.0
+	elif here == WATER:
+		v.vy = maxf(v.vy - GRAVITY * 0.3 * dt, -2.0)
+	else:
+		v.vy = maxf(v.vy - GRAVITY * dt, -40.0)
+	var w := 0.75
+	var h := 1.1
+	var p := v.pos
+	for axis in [0, 2]:
+		var before := p
+		p[axis] += fwd[axis] * v.speed * dt
+		if _blocked(p, w, h):
+			# Cars climb a single step; everything else just stops.
+			var stepped := p + Vector3(0, 1.05, 0)
+			if v.kind != 1 and v.ground and not _blocked(stepped, w, h):
+				p = stepped
+			else:
+				p = before
+				v.speed *= 0.5
+	var oy := p.y
+	p.y += v.vy * dt
+	v.ground = false
+	if _blocked(p, w, h):
+		p.y = oy
+		if v.vy < 0.0:
+			v.ground = true
+			var sn := floorf(oy + 0.001)
+			if sn < oy and not _blocked(Vector3(p.x, sn, p.z), w, h):
+				p.y = sn
+		v.vy = 0.0
+	if p.y < -5.0:
+		p.y = SY
+	v.pos = p
 
 
 func _aim() -> Vector3:
@@ -1259,9 +1522,11 @@ func _announce(s: String) -> void:
 ## a magic item raises a whole building. dig: break whatever is held (right click).
 func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 	var it := hotbar[sel]
+	if riding != null:
+		o = riding.pos + Vector3(0, 1.6, 0)
 	if it == W_PICK:
 		dig = true
-	elif it >= 200 and not dig:
+	elif it >= 200 and it < 300 and not dig:
 		_attack(o, d, it)
 		return
 	var hit := _raycast(o, d, 12.0 if touch_mode else REACH)
@@ -1280,6 +1545,9 @@ func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 		_play("break")
 		return
 	var c: Vector3i = hit[1]
+	if it >= 300:
+		_spawn_vehicle(it - 300, Vector3(c.x + 0.5, c.y + 0.1, c.z + 0.5))
+		return
 	if it >= 100:
 		_start_stamp(it, c)
 		return
@@ -2135,6 +2403,8 @@ func _ui(h: String, touch: int) -> void:
 				act_touch = touch
 				hold_t = 0.3
 				_touch_use(cam.position, _aim())
+			"ride":
+				_toggle_ride()
 			"jump":
 				jump_touch = touch
 			"down":
@@ -2159,6 +2429,8 @@ func _ui(h: String, touch: int) -> void:
 
 
 func _toggle_fly() -> void:
+	if riding != null:
+		return
 	flying = not flying
 	vel.y = 0.0
 	_say("עפים! רווח – למעלה, Shift – למטה" if flying and not touch_mode else ("עפים!" if flying else "הולכים"))
@@ -2167,6 +2439,10 @@ func _toggle_fly() -> void:
 
 func _new_world() -> void:
 	_clear_mobs()
+	riding = null
+	for v in vehicles:
+		v.node.queue_free()
+	vehicles.clear()
 	for f in fuses:
 		f.node.queue_free()
 	fuses.clear()
@@ -2243,7 +2519,9 @@ func _input(e: InputEvent) -> void:
 			_open_palette(not palette_open)
 		elif k == KEY_ESCAPE and palette_open:
 			_open_palette(false)
-		elif k == KEY_F:
+		elif k == KEY_R:
+			_toggle_ride()
+		elif k == KEY_F and riding == null:
 			_toggle_fly()
 		elif k == KEY_Z:
 			_undo()
@@ -2257,6 +2535,8 @@ func _input(e: InputEvent) -> void:
 
 
 func _look(rel: Vector2) -> void:
+	if riding != null:
+		return
 	yaw -= rel.x
 	pitch = clampf(pitch - rel.y, -1.5, 1.5)
 
@@ -2281,7 +2561,7 @@ func _touch_down(i: int, p: Vector2) -> void:
 ## On a touch screen a weapon aims itself at the nearest monster roughly ahead.
 func _touch_use(o: Vector3, d: Vector3) -> void:
 	var it := hotbar[sel]
-	if it >= 200 and it != W_PICK:
+	if it >= 200 and it < 300 and it != W_PICK:
 		var best := 28.0
 		for m in mobs:
 			var to: Vector3 = m.pos + Vector3(0, m.size * 0.5, 0) - o
