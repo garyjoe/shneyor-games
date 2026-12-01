@@ -58,6 +58,9 @@ const ORE_GOLD := 31
 const ORE_GEM := 32
 const ANCIENT := 33
 const CHEST := 34
+const CANNON := 35
+const FIREWORK := 36
+const PET := 400
 
 # Items that are not blocks: one-tap buildings and weapons.
 const ST_HOUSE := 100
@@ -84,6 +87,8 @@ const NAMES := {
 	PURPLE: "סגול", PINK: "ורוד", BLACK: "שחור", LAMP: "מנורה", BOOM: "קוביית נפץ",
 	TRAMP: "טרמפולינה", RAINBOW: "קשת", GOLD: "זהב", GEM: "יהלום",
 	MAGMA: "מגמה לוהטת", ICE: "קרח", CACTUS: "קקטוס",
+	CANNON: "תותח – עומדים עליו ועפים רחוק עם מצנח", FIREWORK: "זיקוק – מניחים והוא עף ומתפוצץ בצבעים",
+	PET: "כלב רובוט – הולך איתכם ונושך מפלצות",
 	ORE_GOLD: "עפרת זהב", ORE_GEM: "עפרת יהלום", ANCIENT: "אבן עתיקה", CHEST: "תיבת אוצר",
 	ST_HOUSE: "קסם: בית", ST_TOWER: "קסם: מגדל", ST_TREE: "קסם: עץ ענק",
 	ST_RAINBOW: "קסם: קשת בענן", ST_PYRAMID: "קסם: פירמידה",
@@ -94,7 +99,7 @@ const NAMES := {
 }
 const SHORT := {
 	ST_HOUSE: "בית", ST_TOWER: "מגדל", ST_TREE: "עץ ענק", ST_RAINBOW: "קשת בענן",
-	ST_PYRAMID: "פירמידה", V_CAR: "מכונית", V_PLANE: "מטוס", V_BOAT: "סירה", W_PICK: "מכוש", W_HAMMER: "פטיש ענק", W_FREEZE: "קרן קרח", W_ROCKET: "טילים", W_BOLT: "מטה ברק", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
+	ST_PYRAMID: "פירמידה", CANNON: "תותח", FIREWORK: "זיקוק", PET: "כלב רובוט", V_CAR: "מכונית", V_PLANE: "מטוס", V_BOAT: "סירה", W_PICK: "מכוש", W_HAMMER: "פטיש ענק", W_FREEZE: "קרן קרח", W_ROCKET: "טילים", W_BOLT: "מטה ברק", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
 }
 const COLORS := {
 	GRASS: Color(0.36, 0.72, 0.25), DIRT: Color(0.55, 0.38, 0.22), STONE: Color(0.55, 0.56, 0.6),
@@ -107,6 +112,7 @@ const COLORS := {
 	BOOM: Color(0.9, 0.22, 0.15), TRAMP: Color(0.2, 0.5, 0.95), RAINBOW: Color(1, 1, 1),
 	GOLD: Color(1.0, 0.8, 0.2), GEM: Color(0.3, 0.9, 0.95), BEDROCK: Color(0.25, 0.25, 0.28),
 	MAGMA: Color(1.0, 0.45, 0.1), ICE: Color(0.7, 0.88, 1.0), CACTUS: Color(0.2, 0.6, 0.25),
+	CANNON: Color(0.3, 0.32, 0.38), FIREWORK: Color(0.95, 0.25, 0.3),
 	ORE_GOLD: Color(1.0, 0.8, 0.2), ORE_GEM: Color(0.3, 0.9, 0.95), ANCIENT: Color(0.3, 0.38, 0.42), CHEST: Color(0.6, 0.38, 0.18),
 }
 const RAINBOW_IDS := [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE]
@@ -114,7 +120,7 @@ const PALETTE := [
 	W_PICK, W_SWORD, W_BLASTER, W_BOMB, W_HAMMER, W_FREEZE, W_ROCKET, W_BOLT, BOOM, TRAMP,
 	V_CAR, V_PLANE, V_BOAT, LAMP, ST_HOUSE, ST_TOWER, ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND,
 	LOG, LEAVES, PLANKS, BRICK, SBRICK, GLASS, WATER, SNOW, GOLD, GEM,
-	RAINBOW, BLACK, MAGMA, ICE, CACTUS,
+	RAINBOW, BLACK, MAGMA, ICE, CACTUS, CANNON, FIREWORK, PET,
 	RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK,
 ]
 const PAL_COLS := 10
@@ -122,6 +128,7 @@ const PRICES := {
 	W_BLASTER: 30, W_BOMB: 40, W_HAMMER: 60, W_FREEZE: 80, W_ROCKET: 120, W_BOLT: 150,
 	V_CAR: 40, V_BOAT: 40, V_PLANE: 120,
 	ST_TREE: 20, ST_HOUSE: 30, ST_RAINBOW: 40, ST_TOWER: 50, ST_PYRAMID: 60,
+	CANNON: 50, FIREWORK: 15, PET: 80,
 	BOOM: 25, TRAMP: 20, LAMP: 15, RAINBOW: 20, GOLD: 30, GEM: 40, MAGMA: 30, ICE: 20, CACTUS: 20,
 }
 const WORLD_NAMES := ["האחו הירוק", "מדבר החולות", "ארץ השלג", "הר הגעש"]
@@ -379,6 +386,15 @@ class Hud:
 			var tile := it * 3 + 1
 			draw_texture_rect_region(g.atlas, r, Rect2((tile % 16) * 16, (tile / 16) * 16, 16, 16))
 			return
+		if it >= 400:
+			draw_rect(r, Color(0.15, 0.45, 0.35))
+			draw_rect(Rect2(c + Vector2(-u * 0.26, -u * 0.2), Vector2(u * 0.52, u * 0.44)), Color(0.75, 0.8, 0.9))
+			draw_rect(Rect2(c + Vector2(-u * 0.34, -u * 0.34), Vector2(u * 0.14, u * 0.2)), Color(0.5, 0.55, 0.65))
+			draw_rect(Rect2(c + Vector2(u * 0.2, -u * 0.34), Vector2(u * 0.14, u * 0.2)), Color(0.5, 0.55, 0.65))
+			draw_circle(c + Vector2(-u * 0.11, -u * 0.04), u * 0.06, Color(0.2, 0.9, 1.0))
+			draw_circle(c + Vector2(u * 0.11, -u * 0.04), u * 0.06, Color(0.2, 0.9, 1.0))
+			draw_rect(Rect2(c + Vector2(-u * 0.06, u * 0.08), Vector2(u * 0.12, u * 0.08)), Color(0.1, 0.1, 0.15))
+			return
 		if it >= 300:
 			draw_rect(r, Color(0.1, 0.4, 0.5))
 			if it == V_CAR:
@@ -526,6 +542,14 @@ class Hud:
 			var mw := font.get_string_size(g._h(mt), HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 			draw_style_box(sb_info, Rect2(8.0, 170.0, mw + 28.0, 38.0))
 			txtl(22, 189, mt, 21, Color(0.6, 1.0, 0.7))
+			var by := 216.0
+			for buff: Array in [[g.speed_t, "מהירות על", Color(0.4, 0.95, 1.0)], [g.power_t, "כוח על", Color(0.85, 0.55, 1.0)]]:
+				if buff[0] > 0.0:
+					var bt := "%s  %d" % [buff[1], ceili(buff[0])]
+					var bw := font.get_string_size(g._h(bt), HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+					draw_style_box(sb_info, Rect2(8.0, by, bw + 28.0, 38.0))
+					txtl(22, by + 19.0, bt, 22, buff[2])
+					by += 44.0
 
 		# Hotbar.
 		for i in 10:
@@ -736,6 +760,18 @@ var coin_pos: Array = []
 var coin_nodes: Array = []
 var portal_pos := Vector3.INF
 var vaults: Array = []
+var speed_t := 0.0
+var power_t := 0.0
+var gliding := false
+var chute: Node3D
+var drops: Array = []
+var rockets: Array = []
+var pet: Node3D
+var pet_legs: Array[Node3D] = []
+var pet_pos := Vector3.ZERO
+var pet_vy := 0.0
+var pet_bite := 0.0
+var pet_walk := 0.0
 var vault_nodes: Array = []
 var portal_node: Node3D
 var king_t := 4.0
@@ -800,7 +836,7 @@ func _ready() -> void:
 	touch_mode = DisplayServer.is_touchscreen_available()
 	solid.resize(256)
 	opaque.resize(256)
-	for id in range(1, 35):
+	for id in range(1, 37):
 		solid[id] = 0 if id == WATER else 1
 		opaque[id] = 0 if id == WATER or id == GLASS else 1
 	for f in 6:
@@ -842,7 +878,7 @@ func _build_atlas() -> void:
 	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 	var r := RandomNumberGenerator.new()
 	r.seed = 7
-	for id in range(1, 35):
+	for id in range(1, 37):
 		for face in 3:
 			var tile := id * 3 + face
 			var ox := (tile % 16) * 16
@@ -956,6 +992,21 @@ func _pixel(id: int, face: int, px: int, py: int, r: RandomNumberGenerator) -> C
 			if px == 0 or px == 15 or py == 0 or py == 15 or py == 5 or px == 3 or px == 12:
 				return Color(1.0, 0.8, 0.2) if (px == 3 or px == 12 or py == 5) and not (px == 0 or px == 15 or py == 0 or py == 15) else _vary(base, -0.45)
 			return _vary(base, n * 0.06 - (0.15 if py % 4 == 3 else 0.0))
+		CANNON:
+			if face == 0:
+				var ring := Vector2(px - 7.5, py - 7.5).length()
+				if ring < 3.0:
+					return Color(0.05, 0.05, 0.08)
+				return Color(0.95, 0.3, 0.2) if ring < 5.0 else _vary(base, n * 0.08)
+			if face == 1 and py >= 6 and py <= 8:
+				return Color(0.95, 0.3, 0.2)
+			return _vary(base, n * 0.08 - (0.2 if edge else 0.0))
+		FIREWORK:
+			if face == 0:
+				return Color(1.0, 0.85, 0.2) if d < 3.0 else _vary(base, n * 0.05)
+			if face == 1:
+				return Color.WHITE if (px + py) % 8 < 3 else (Color(0.2, 0.45, 0.95) if (px + py) % 8 == 5 else _vary(base, n * 0.05))
+			return _vary(base, -0.3)
 		MAGMA:
 			if r.randf() < 0.3:
 				return Color(1.0, 0.75, 0.2)
@@ -1476,7 +1527,14 @@ func _update_player(dt: float, active: bool) -> void:
 	var wish := fwd * inp.y + right * inp.x
 	var in_water := _blk(floori(pos.x), floori(pos.y + 0.9), floori(pos.z)) == WATER
 	var sp := FLY if flying else (WALK * 0.65 if in_water else WALK)
+	if speed_t > 0.0:
+		sp *= 1.7
 	var k := minf(1.0, dt * (12.0 if on_ground or flying else 5.0))
+	if gliding:
+		# Shot from a cannon: the flight keeps its speed and steers only a little.
+		k = minf(1.0, dt * 0.5)
+		if in_water or flying:
+			gliding = false
 	vel.x = lerpf(vel.x, wish.x * sp, k)
 	vel.z = lerpf(vel.z, wish.z * sp, k)
 	if flying:
@@ -1486,9 +1544,9 @@ func _update_player(dt: float, active: bool) -> void:
 		if jump:
 			vel.y = 3.6
 	else:
-		vel.y = maxf(vel.y - GRAVITY * dt, -45.0)
+		vel.y = maxf(vel.y - GRAVITY * dt, -5.0 if gliding else -45.0)
 		if jump and on_ground:
-			vel.y = JUMP
+			vel.y = JUMP * (1.3 if speed_t > 0.0 else 1.0)
 			_play("jump")
 
 	var p := pos
@@ -1514,6 +1572,15 @@ func _update_player(dt: float, active: bool) -> void:
 				p.y = sn
 			on_ground = true
 			vel.y = 0.0
+			gliding = false
+			if _blk(floori(p.x), floori(p.y - 0.5), floori(p.z)) == CANNON and not flying:
+				vel = fwd * 26.0 + Vector3(0, 27.0, 0)
+				on_ground = false
+				gliding = true
+				shake = 0.8
+				_burst(p + Vector3(0, 0.3, 0), Color(1.0, 0.7, 0.2), 20)
+				_play("boom")
+				_say("יוהו! המצנח נפתח בירידה")
 			if _blk(floori(p.x), floori(p.y - 0.5), floori(p.z)) == MAGMA:
 				_hurt_player(1, Vector3.ZERO)
 			if _blk(floori(p.x), floori(p.y - 0.5), floori(p.z)) == TRAMP and not flying:
@@ -1661,11 +1728,17 @@ func _build_body() -> void:
 	body_hand.rotation.x = -PI * 0.5
 	body_hand.scale = Vector3.ONE * 1.5
 	body_arms[1].add_child(body_hand)
+	chute = Node3D.new()
+	body.add_child(chute)
+	for part: Array in [[Vector3(1.8, 0.25, 1.8), Vector3(0, 3.3, 0), Color(0.95, 0.3, 0.25)], [Vector3(1.2, 0.25, 1.2), Vector3(0, 3.55, 0), Color.WHITE],
+			[Vector3(0.04, 1.5, 0.04), Vector3(-0.6, 2.5, 0), Color(0.9, 0.9, 0.9)], [Vector3(0.04, 1.5, 0.04), Vector3(0.6, 2.5, 0), Color(0.9, 0.9, 0.9)]]:
+		_limb(chute, part[1], part[0], Vector3.ZERO, part[2])
 
 
 func _update_body(dt: float) -> void:
 	# In a tight spot the camera is inside the figure, so the view is from the eyes instead.
 	body.visible = (third and cam_back >= 0.9) or riding != null
+	chute.visible = gliding and vel.y < 0.0
 	if not body.visible:
 		return
 	var moving := Vector2(vel.x, vel.z).length()
@@ -1951,6 +2024,8 @@ func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 	_play("place")
 	if it == BOOM:
 		_light_fuse(c, 2.5)
+	elif it == FIREWORK:
+		rockets.append([Vector3(c) + Vector3.ONE * 0.5, 0.5, c, null])
 
 
 func _attack(o: Vector3, d: Vector3, it: int) -> void:
@@ -2439,7 +2514,7 @@ func _spawn_mob(kind: int, at: Vector3 = Vector3.INF) -> void:
 func _hurt_mob(m: Mob, dmg: int, push: Vector3) -> void:
 	if not mobs.has(m):
 		return
-	m.hp -= dmg
+	m.hp -= dmg * (3 if power_t > 0.0 else 1)
 	m.flash = 0.15
 	if push != Vector3.ZERO:
 		m.vel = push
@@ -2457,6 +2532,8 @@ func _kill_mob(m: Mob) -> void:
 	mobs.erase(m)
 	kills += 1
 	_stat("kills")
+	if m.kind != 9 and rng.randf() < 0.28:
+		_drop(m.pos + Vector3(0, 0.8, 0), rng.randi() % 3)
 	_gain(25 if m.kind == 2 else 3)
 	if m.kind == 9:
 		_king_down(m.pos)
@@ -2689,7 +2766,7 @@ func _bit_mat(c: Color) -> StandardMaterial3D:
 
 func _burst(at: Vector3, c: Color, n: int) -> void:
 	for i in n:
-		if bits.size() > 160:
+		if bits.size() > 260:
 			var old: Bit = bits.pop_front()
 			old.node.queue_free()
 		var b := Bit.new()
@@ -3091,6 +3168,147 @@ func _update_goals(dt: float) -> void:
 		save_t = 2.0
 
 
+# --------------------------------------------------------------------- fun ----
+
+## Something a beaten monster leaves behind: 0 a heart, 1 super speed, 2 super strength.
+func _drop(at: Vector3, kind: int) -> void:
+	var node := _pick_box(Vector3(0.5, 0.5, 0.5), at, [Color(0.95, 0.15, 0.2), Color(0.4, 0.95, 1.0), Color(0.8, 0.45, 1.0)][kind])
+	node.rotation = Vector3(0.6, 0, 0.6)
+	drops.append([node, kind, 20.0])
+
+
+func _build_pet() -> void:
+	pet = Node3D.new()
+	add_child(pet)
+	var metal := Color(0.75, 0.8, 0.9)
+	var dark := Color(0.45, 0.5, 0.6)
+	_limb(pet, Vector3(0, 0.42, 0), Vector3(0.32, 0.3, 0.62), Vector3.ZERO, metal)
+	_limb(pet, Vector3(0, 0.62, -0.4), Vector3(0.3, 0.28, 0.3), Vector3.ZERO, metal)
+	_limb(pet, Vector3(0, 0.56, -0.58), Vector3(0.16, 0.12, 0.1), Vector3.ZERO, dark)
+	_limb(pet, Vector3(0, 0.55, 0.36), Vector3(0.06, 0.06, 0.3), Vector3(0, 0.1, 0.1), dark).rotation.x = 0.8
+	_limb(pet, Vector3(0, 0.82, -0.4), Vector3(0.03, 0.2, 0.03), Vector3.ZERO, Color(1.0, 0.85, 0.2))
+	for side in [-1.0, 1.0]:
+		_limb(pet, Vector3(side * 0.13, 0.8, -0.34), Vector3(0.08, 0.14, 0.08), Vector3.ZERO, dark)
+		_limb(pet, Vector3(side * 0.08, 0.65, -0.555), Vector3(0.07, 0.07, 0.02), Vector3.ZERO, Color(0.2, 0.9, 1.0))
+		for fz in [-0.22, 0.22]:
+			pet_legs.append(_limb(pet, Vector3(side * 0.11, 0.28, fz), Vector3(0.09, 0.28, 0.09), Vector3(0, -0.14, 0), dark))
+	pet_pos = pos + Vector3(1.0, 0.5, 0)
+
+
+func _update_fun(dt: float) -> void:
+	speed_t = maxf(speed_t - dt, 0.0)
+	power_t = maxf(power_t - dt, 0.0)
+	# What monsters dropped.
+	var reach := 2.6 if riding != null else 1.7
+	var i := drops.size() - 1
+	while i >= 0:
+		var dr: Array = drops[i]
+		var node: Node3D = dr[0]
+		dr[2] -= dt
+		node.rotation.y += dt * 3.0
+		node.position.y += sin(dr[2] * 4.0) * dt * 0.3
+		if (node.position - pos - Vector3(0, 0.9, 0)).length() < reach:
+			if dr[1] == 0:
+				hp = mini(hp + 3, MAX_HP)
+				_say("לב! +3")
+			elif dr[1] == 1:
+				speed_t = 14.0
+				_say("מהירות על!")
+			else:
+				power_t = 14.0
+				_say("כוח על! מכה אחת שווה שלוש")
+			_burst(node.position, Color(1, 1, 1), 8)
+			_play("coin")
+			dr[2] = 0.0
+		if dr[2] <= 0.0:
+			node.queue_free()
+			drops.remove_at(i)
+		i -= 1
+	# Fireworks: the block waits a moment, flies up, and bursts.
+	i = rockets.size() - 1
+	while i >= 0:
+		var rk: Array = rockets[i]
+		rk[1] -= dt
+		if rk[3] == null:
+			if rk[1] <= 0.0:
+				var c: Vector3i = rk[2]
+				if _blk(c.x, c.y, c.z) != FIREWORK:
+					rockets.remove_at(i)
+					i -= 1
+					continue
+				_setb(c.x, c.y, c.z, AIR, false)
+				rk[3] = _pick_box(Vector3(0.25, 0.6, 0.25), rk[0], Color(0.95, 0.25, 0.3))
+				rk[1] = 1.1
+				_play("throw")
+		else:
+			var fly: Node3D = rk[3]
+			fly.position.y += dt * 20.0
+			if rng.randf() < dt * 30.0:
+				_burst(fly.position - Vector3(0, 0.4, 0), Color(1.0, 0.8, 0.3), 1)
+			if rk[1] <= 0.0:
+				for n in 3:
+					var at := fly.position + Vector3(rng.randf_range(-2, 2), rng.randf_range(-1, 2), rng.randf_range(-2, 2))
+					_burst(at, Color.from_hsv(rng.randf(), 0.85, 1.0), 26)
+				_play("pop")
+				_play("boom")
+				fly.queue_free()
+				rockets.remove_at(i)
+		i -= 1
+	# The robot dog.
+	if not owned.has(PET):
+		return
+	if pet == null:
+		_build_pet()
+	pet_bite = maxf(pet_bite - dt, 0.0)
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var target := pos + right * 1.3
+	var prey: Mob = null
+	var near := 9.0
+	for m in mobs:
+		if m.pos.distance_to(pos) < near:
+			near = m.pos.distance_to(pos)
+			prey = m
+	if prey != null:
+		target = prey.pos
+	if pet_pos.distance_to(pos) > 24.0 or pet_pos.y < -3.0 or _blocked(pet_pos, 0.25, 0.6):
+		pet_pos = pos + Vector3(0, 0.3, 0)
+		pet_vy = 0.0
+	var to := target - pet_pos
+	to.y = 0.0
+	var dist := to.length()
+	var step := Vector3.ZERO
+	if dist > (0.9 if prey == null else 0.6):
+		step = to / dist * minf(8.5, dist * 6.0) * dt
+		pet.rotation.y = atan2(-to.x, -to.z)
+		pet_walk += dt * 16.0
+	pet_vy = maxf(pet_vy - GRAVITY * dt, -30.0)
+	var p := pet_pos
+	var stuck := false
+	p.x += step.x
+	if _blocked(p, 0.25, 0.6):
+		p.x = pet_pos.x
+		stuck = true
+	p.z += step.z
+	if _blocked(p, 0.25, 0.6):
+		p.z = pet_pos.z
+		stuck = true
+	var oy := p.y
+	p.y += pet_vy * dt
+	if _blocked(p, 0.25, 0.6):
+		p.y = oy
+		if pet_vy < 0.0 and stuck:
+			pet_vy = 9.0
+		else:
+			pet_vy = 0.0
+	pet_pos = p
+	pet.position = pet_pos
+	for l in 4:
+		pet_legs[l].rotation.x = sin(pet_walk + (PI if l % 3 == 0 else 0.0)) * 0.7 if step != Vector3.ZERO else 0.0
+	if prey != null and dist < 1.2 + prey.size * 0.5 and absf(prey.pos.y - pet_pos.y) < 2.5 and pet_bite <= 0.0:
+		pet_bite = 0.7
+		_hurt_mob(prey, 1, to.normalized() * 3.0 + Vector3(0, 4, 0))
+
+
 # -------------------------------------------------------------------- loop ----
 
 func _captured() -> bool:
@@ -3127,6 +3345,7 @@ func _process(delta: float) -> void:
 		_update_fuses(dt)
 		_update_stamp()
 		_update_goals(dt)
+		_update_fun(dt)
 	_update_bits(dt)
 
 	outline.visible = false
@@ -3235,6 +3454,12 @@ func _ui(h: String, touch: int) -> void:
 			owned[want] = true
 			_stat("bought")
 			_play("win")
+		if want == PET:
+			# Not something to hold: the dog simply comes along from now on.
+			_say("הכלב הרובוט איתכם!")
+			_play("click")
+			_open_palette(false)
+			return
 		hotbar[sel] = want
 		_say(NAMES[hotbar[sel]])
 		_play("click")
@@ -3300,6 +3525,13 @@ func _toggle_fly() -> void:
 
 func _new_world() -> void:
 	_clear_mobs()
+	for dr: Array in drops:
+		dr[0].queue_free()
+	drops.clear()
+	for rk: Array in rockets:
+		if rk[3] != null:
+			rk[3].queue_free()
+	rockets.clear()
 	riding = null
 	for v in vehicles:
 		v.node.queue_free()
@@ -3368,7 +3600,7 @@ func _input(e: InputEvent) -> void:
 			if not hit.is_empty():
 				var b: Vector3i = hit[0]
 				var id := _blk(b.x, b.y, b.z)
-				if id != BEDROCK and id <= CACTUS and _own(id):
+				if id != BEDROCK and (id <= CACTUS or id >= CANNON) and _own(id):
 					hotbar[sel] = id
 					_say(NAMES[id])
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
