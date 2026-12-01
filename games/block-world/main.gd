@@ -367,7 +367,7 @@ class Hud:
 				return "act"
 			if p.distance_to(jump_c()) < 72.0:
 				return "jump"
-			if g.flying and p.distance_to(down_c()) < 65.0:
+			if g._can_dive() and p.distance_to(down_c()) < 65.0:
 				return "down"
 		return ""
 
@@ -599,6 +599,16 @@ class Hud:
 		if not g.menu and not g.palette_open:
 			if g.riding != null:
 				btn(ride_rect(), "יורדים מהרכב" if g.touch_mode else "R – יורדים מהרכב", Color(0.1, 0.5, 0.6, 0.9))
+				# How to fly it stays on screen for as long as the ride lasts.
+				var how := ""
+				if g.riding.kind == 3:
+					how = "חץ למעלה – עולים  ·  חץ למטה – יורדים  ·  הכפתור הכתום – אש" if g.touch_mode else "רווח – עולים  ·  Shift – יורדים  ·  קליק שמאלי – כדור אש"
+				elif g.riding.kind == 1:
+					how = "חץ למעלה – עולים  ·  חץ למטה – יורדים" if g.touch_mode else "רווח – עולים  ·  Shift – יורדים"
+				if how != "":
+					var hw := font.get_string_size(g._h(how), HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+					draw_style_box(sb_info, Rect2(size.x * 0.5 - hw * 0.5 - 16.0, 152.0, hw + 32.0, 38.0))
+					txt(Vector2(size.x * 0.5, 171.0), how, 21, Color(1, 1, 0.6))
 			elif g.near_veh != null:
 				btn(ride_rect(), "עולים לרכב" if g.touch_mode else "R – עולים לרכב", Color(0.1, 0.5, 0.6, 0.9))
 		if g.touch_mode:
@@ -632,6 +642,10 @@ class Hud:
 			elif held2 >= 100:
 				acol = Color(0.5, 0.25, 0.75, 0.8)
 				aword = "קסם"
+			if g.riding != null and g.riding.kind == 3:
+				# On the dragon the button breathes fire, whatever is in the hand.
+				acol = Color(1.0, 0.45, 0.1, 0.9)
+				aword = "אש!"
 			draw_circle(ac, 84 if g.act_touch < 0 else 76, acol)
 			draw_arc(ac, 84, 0, TAU, 40, Color(1, 1, 1, 0.7), 5, true)
 			txt(ac, aword, 32, Color.WHITE)
@@ -640,7 +654,7 @@ class Hud:
 			draw_arc(jc, 62, 0, TAU, 40, Color(1, 1, 1, 0.5), 4, true)
 			draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -28), jc + Vector2(26, 12), jc + Vector2(-26, 12)]), Color(1, 1, 1, 0.65))
 			txt(jc + Vector2(0, 34), "קפיצה", 15, Color(1, 1, 1, 0.8))
-			if g.flying:
+			if g._can_dive():
 				var dc := down_c()
 				draw_circle(dc, 58, Color(1, 1, 1, 0.16))
 				draw_arc(dc, 58, 0, TAU, 40, Color(1, 1, 1, 0.5), 4, true)
@@ -1972,7 +1986,10 @@ func _drive(v: Veh, dt: float, inp: Vector2, up: bool, down: bool) -> void:
 	var grip := clampf(absf(v.speed) / 4.0, 0.0, 1.0)
 	v.yaw -= inp.x * dt * 2.1 * grip * (1.0 if v.speed >= 0.0 else -1.0)
 	var fwd := Vector3(-sin(v.yaw), 0, -cos(v.yaw))
-	if (v.kind == 1 and absf(v.speed) > 5.0) or v.kind == 3:
+	if v.kind == 3 and v != riding:
+		# A dragon left in the air settles gently back to the ground.
+		v.vy = lerpf(v.vy, -5.0, minf(1.0, dt * 3.0))
+	elif (v.kind == 1 and absf(v.speed) > 5.0) or v.kind == 3:
 		v.vy = lerpf(v.vy, ((1.0 if up else 0.0) - (1.0 if down else 0.0)) * 7.0, minf(1.0, dt * 4.0))
 	elif v.kind == 2 and afloat:
 		v.vy = 2.0 if _blk(floori(v.pos.x), floori(v.pos.y + 0.45), floori(v.pos.z)) == WATER else 0.0
@@ -2992,6 +3009,11 @@ func _on_ground(wx: float, wz: float) -> Vector3:
 	var x := clampi(floori(wx), 3, SX - 4)
 	var z := clampi(floori(wz), 3, SZ - 4)
 	return Vector3(x + 0.5, colmax[z * SX + x] + 1.5, z + 0.5)
+
+
+## Whether the "down" button has a use: flying on foot, or riding something that flies.
+func _can_dive() -> bool:
+	return flying or (riding != null and (riding.kind == 1 or riding.kind == 3))
 
 
 func _stars_here() -> int:
