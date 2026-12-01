@@ -159,6 +159,22 @@ const AOL := [0.5, 0.68, 0.85, 1.0]
 const UVX := [0.002, 0.998, 0.998, 0.002]
 const UVY := [0.002, 0.002, 0.998, 0.998]
 
+const WATER_SHADER := "
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform vec3 tint = vec3(1.0);
+varying vec3 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float wave = sin(wp.x * 1.3 + TIME * 1.4) * sin(wp.z * 1.1 - TIME * 1.1);
+	float spark = smoothstep(0.8, 1.0, sin(wp.x * 0.7 + wp.z * 0.9 + TIME * 0.8));
+	ALBEDO = (vec3(0.14, 0.44, 0.9) + wave * 0.05 + spark * 0.14) * tint;
+	ALPHA = 0.7;
+}
+"
+
 const BLOCK_SHADER := "
 shader_type spatial;
 render_mode unshaded;
@@ -241,15 +257,22 @@ class Hud:
 	var sb_sel := StyleBoxFlat.new()
 	var sb_panel := StyleBoxFlat.new()
 	var sb_btn := StyleBoxFlat.new()
+	var sb_info := StyleBoxFlat.new()
 
 	func _init() -> void:
-		for sb: StyleBoxFlat in [sb_slot, sb_sel, sb_panel, sb_btn]:
-			sb.set_corner_radius_all(12)
-		sb_slot.bg_color = Color(0.08, 0.1, 0.2, 0.6)
-		sb_slot.set_border_width_all(3)
-		sb_slot.border_color = Color(1, 1, 1, 0.35)
-		sb_sel.bg_color = Color(0.1, 0.12, 0.25, 0.75)
-		sb_sel.set_border_width_all(5)
+		for sb: StyleBoxFlat in [sb_slot, sb_sel, sb_panel, sb_btn, sb_info]:
+			sb.set_corner_radius_all(16)
+			sb.shadow_size = 8
+			sb.shadow_color = Color(0, 0, 0, 0.3)
+			sb.shadow_offset = Vector2(0, 3)
+			sb.anti_aliasing = true
+		sb_info.bg_color = Color(0.05, 0.07, 0.16, 0.62)
+		sb_info.shadow_size = 0
+		sb_slot.bg_color = Color(0.05, 0.07, 0.16, 0.72)
+		sb_slot.set_border_width_all(2)
+		sb_slot.border_color = Color(1, 1, 1, 0.28)
+		sb_sel.bg_color = Color(0.16, 0.2, 0.4, 0.92)
+		sb_sel.set_border_width_all(4)
 		sb_sel.border_color = Color(1.0, 0.85, 0.3)
 		sb_panel.bg_color = Color(0.1, 0.11, 0.25, 0.94)
 		sb_panel.set_border_width_all(4)
@@ -339,7 +362,7 @@ class Hud:
 		var t: String = g._h(s)
 		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 		var p := Vector2(c.x - w * 0.5, c.y + sz * 0.35)
-		draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, maxi(sz / 4, 4), Color(0.04, 0.04, 0.12, 0.9))
+		draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, maxi(sz / 6, 3), Color(0.04, 0.04, 0.12, 0.85 * col.a))
 		draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
 
 	func btn(r: Rect2, s: String, col: Color) -> void:
@@ -462,6 +485,7 @@ class Hud:
 			draw_line(c - Vector2(0, 10), c + Vector2(0, 10), Color.WHITE, 2)
 
 		# Hearts, world, coins, stars, the way to the next goal, and the mission.
+		draw_style_box(sb_info, Rect2(8.0, 12.0, 380.0, 152.0))
 		if g.mobs_on:
 			for i in MAX_HP:
 				heart(Vector2(34 + i * 30, 36), 12, Color(0.95, 0.15, 0.2) if i < g.hp else Color(0, 0, 0, 0.45))
@@ -498,11 +522,18 @@ class Hud:
 			txtl(tc.x + 24, 144, "%d צעדים" % int(Vector2(to2.x, to2.z).length()), 19, Color.WHITE)
 		if not g.menu:
 			var ms: Array = g._mission()
-			txtl(22, 178, "משימה: %s (%d/%d)" % [ms[0], mini(int(g.stats.get(ms[1], 0)), ms[2]), ms[2]], 21, Color(0.6, 1.0, 0.7))
+			var mt := "משימה: %s (%d/%d)" % [ms[0], mini(int(g.stats.get(ms[1], 0)), ms[2]), ms[2]]
+			var mw := font.get_string_size(g._h(mt), HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+			draw_style_box(sb_info, Rect2(8.0, 170.0, mw + 28.0, 38.0))
+			txtl(22, 189, mt, 21, Color(0.6, 1.0, 0.7))
 
 		# Hotbar.
 		for i in 10:
 			var r := slot_rect(i)
+			if i == g.sel:
+				# The chosen slot stands a little taller than the rest.
+				r = r.grow(6.0)
+				r.position.y -= 8.0
 			draw_style_box(sb_sel if i == g.sel else sb_slot, r)
 			if i == 9:
 				txt(r.get_center(), "+", 48, Color(1, 0.9, 0.4))
@@ -511,7 +542,13 @@ class Hud:
 				if not g.touch_mode:
 					draw_string(font, r.position + Vector2(6, 18), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.8))
 		if g.toast_t > 0.0:
-			txt(Vector2(size.x * 0.5, size.y - S - 50.0), g.toast, 30, Color(1, 1, 1, minf(g.toast_t * 2.0, 1.0)))
+			var tt: String = g._h(g.toast)
+			var tw2 := font.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+			var ta := minf(g.toast_t * 2.0, 1.0)
+			sb_info.bg_color.a = 0.62 * ta
+			draw_style_box(sb_info, Rect2(size.x * 0.5 - tw2 * 0.5 - 22.0, size.y - S - 84.0, tw2 + 44.0, 48.0))
+			sb_info.bg_color.a = 0.62
+			txt(Vector2(size.x * 0.5, size.y - S - 60.0), g.toast, 28, Color(1, 1, 1, ta))
 		if g.big_t > 0.0:
 			txt(Vector2(size.x * 0.5, size.y * 0.3), g.big, 60, Color(1, 0.9, 0.3, minf(g.big_t * 2.0, 1.0)))
 
@@ -600,8 +637,9 @@ class Hud:
 			btn(pbtn_rect(2), "אויבים: כן" if g.mobs_on else "אויבים: לא", Color(0.5, 0.25, 0.6, 0.9))
 			btn(pbtn_rect(3), "סגירה", Color(0.15, 0.55, 0.3, 0.9))
 		elif g.menu:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.25, 0.72))
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.05, 0.18, 0.55))
 			var m := size * 0.5
+			draw_style_box(sb_panel, Rect2(m.x - 540.0, m.y - 300.0, 1080.0, 560.0))
 			txt(m - Vector2(0, 230), "עולם הקוביות", 84, Color(1, 0.9, 0.4))
 			var lines: Array
 			if g.touch_mode:
@@ -644,7 +682,11 @@ var chunks: Array[MeshInstance3D] = []
 var dirty := {}
 var atlas: ImageTexture
 var block_mat: ShaderMaterial
-var water_mat: StandardMaterial3D
+var water_mat: ShaderMaterial
+var sun: MeshInstance3D
+var sun_mat: StandardMaterial3D
+var halo_mat: StandardMaterial3D
+var blot := PackedFloat32Array()
 var sky_mat: ProceduralSkyMaterial
 var scene_env: Environment
 var clouds: Array[Node3D] = []
@@ -712,6 +754,7 @@ var save_t := 0.0
 var touch_mode := false
 var last_touch_ms := -10000
 var lock_ms := -10000
+var wheel_ms := -10000
 var stick_id := -1
 var stick_o := Vector2.ZERO
 var stick_v := Vector2.ZERO
@@ -804,6 +847,13 @@ func _build_atlas() -> void:
 			var tile := id * 3 + face
 			var ox := (tile % 16) * 16
 			var oy := (tile / 16) * 16
+			# A 4 by 4 grid of random shades, the same on opposite edges so that tiles join smoothly.
+			blot.resize(25)
+			for k in 25:
+				blot[k] = r.randf_range(-1.0, 1.0)
+			for k in 5:
+				blot[k * 5 + 4] = blot[k * 5]
+				blot[20 + k] = blot[k]
 			for py in 16:
 				for px in 16:
 					img.set_pixel(ox + px, oy + py, _pixel(id, face, px, py, r))
@@ -812,7 +862,12 @@ func _build_atlas() -> void:
 
 func _pixel(id: int, face: int, px: int, py: int, r: RandomNumberGenerator) -> Color:
 	var base: Color = COLORS[id]
-	var n := r.randf_range(-1.0, 1.0)
+	var gx := px / 4.0
+	var gy := py / 4.0
+	var x0 := mini(int(gx), 3)
+	var y0 := mini(int(gy), 3)
+	var n := lerpf(lerpf(blot[y0 * 5 + x0], blot[y0 * 5 + x0 + 1], gx - x0), lerpf(blot[y0 * 5 + 5 + x0], blot[y0 * 5 + 6 + x0], gx - x0), gy - y0)
+	n = n * 0.8 + r.randf_range(-1.0, 1.0) * 0.3
 	var edge := px == 0 or py == 0 or px == 15 or py == 15
 	var d := maxf(absf(px - 7.5), absf(py - 7.5))
 	match id:
@@ -935,8 +990,33 @@ func _build_scene() -> void:
 	block_mat = ShaderMaterial.new()
 	block_mat.shader = sh
 	block_mat.set_shader_parameter("atlas", atlas)
-	water_mat = _unshaded(Color(0.2, 0.5, 0.95, 0.68))
-	water_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var wsh := Shader.new()
+	wsh.code = WATER_SHADER
+	water_mat = ShaderMaterial.new()
+	water_mat.shader = wsh
+	# A sun (a moon at night) that stays far away in one corner of the sky.
+	sun = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 20.0
+	sm.height = 40.0
+	sm.radial_segments = 16
+	sm.rings = 8
+	sun.mesh = sm
+	sun_mat = _unshaded(Color(1.0, 0.95, 0.7))
+	sun_mat.disable_fog = true
+	sun.material_override = sun_mat
+	add_child(sun)
+	var halo := MeshInstance3D.new()
+	var hm := SphereMesh.new()
+	hm.radius = 34.0
+	hm.height = 68.0
+	hm.radial_segments = 16
+	hm.rings = 8
+	halo.mesh = hm
+	halo_mat = _unshaded(Color(1.0, 0.95, 0.7, 0.22))
+	halo_mat.disable_fog = true
+	halo.material_override = halo_mat
+	sun.add_child(halo)
 
 	for i in NCX * NCZ:
 		var mi := MeshInstance3D.new()
@@ -1032,7 +1112,11 @@ func _build_scene() -> void:
 func _apply_time() -> void:
 	var tint := Color(0.34, 0.4, 0.62) if night else Color.WHITE
 	block_mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
-	water_mat.albedo_color = Color(0.2 * tint.r, 0.5 * tint.g, 0.95 * tint.b, 0.68)
+	water_mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	var glow := Color(0.85, 0.9, 1.0) if night else (Color(1.0, 0.6, 0.3) if (world_no - 1) % 4 == 3 else Color(1.0, 0.95, 0.7))
+	sun_mat.albedo_color = glow
+	halo_mat.albedo_color = Color(glow.r, glow.g, glow.b, 0.22)
+	sun.scale = Vector3.ONE * (0.7 if night else 1.0)
 	cloud_mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.9)
 	sea_mats[0].albedo_color = Color(0.1 * tint.r, 0.25 * tint.g, 0.55 * tint.b)
 	if night:
@@ -3059,6 +3143,7 @@ func _process(delta: float) -> void:
 		n += 1
 		if n >= 4:
 			break
+	sun.position = cam.position + Vector3(0.42, 0.72, -0.55).normalized() * 420.0
 	for c in clouds:
 		c.position.x += dt * 1.5
 		if c.position.x > 240.0:
@@ -3106,6 +3191,18 @@ func _notification(what: int) -> void:
 
 
 # ------------------------------------------------------------------- input ----
+
+## The wheel (or two fingers on a trackpad) moves one slot at a time and stops at the ends:
+## a trackpad sends a burst of these, which used to throw the choice from slot 1 round to 9.
+func _wheel(step: int) -> void:
+	var now := Time.get_ticks_msec()
+	if now - wheel_ms < 160:
+		return
+	wheel_ms = now
+	var to := clampi(sel + step, 0, 8)
+	if to != sel:
+		_select(to)
+
 
 func _select(i: int) -> void:
 	sel = posmod(i, 9)
@@ -3275,9 +3372,9 @@ func _input(e: InputEvent) -> void:
 					hotbar[sel] = id
 					_say(NAMES[id])
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_select(sel - 1)
+			_wheel(-1)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_select(sel + 1)
+			_wheel(1)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		var k: int = e.physical_keycode
 		if k >= KEY_1 and k <= KEY_9:
