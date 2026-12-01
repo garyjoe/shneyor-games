@@ -187,6 +187,9 @@ class Mob:
 	var shoot_t := 2.0
 	var fuse := -1.0
 	var summon := 7.0
+	var legs: Array[Node3D] = []
+	var arms: Array[Node3D] = []
+	var walk := 0.0
 
 
 class Shot:
@@ -2159,7 +2162,7 @@ func _update_stamp() -> void:
 
 # -------------------------------------------------------------------- mobs ----
 
-func _part(m: Mob, size: Vector3, at: Vector3, color: Color) -> void:
+func _part(m: Mob, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
@@ -2167,6 +2170,22 @@ func _part(m: Mob, size: Vector3, at: Vector3, color: Color) -> void:
 	mi.material_override = _bit_mat(color)
 	mi.position = at
 	m.node.add_child(mi)
+	return mi
+
+
+## A box hanging from a pivot, so that it can swing.
+func _mlimb(m: Mob, pivot: Vector3, size: Vector3, offset: Vector3, mat: Material) -> Node3D:
+	var n := Node3D.new()
+	n.position = pivot
+	m.node.add_child(n)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = offset
+	mi.material_override = mat
+	n.add_child(mi)
+	return n
 
 
 ## kind: 0 green, 1 quick orange, 2 giant, 3 flyer, 4 fire spitter, 5 exploder,
@@ -2231,34 +2250,40 @@ func _spawn_mob(kind: int, at: Vector3 = Vector3.INF) -> void:
 			m.hurts = 3
 	# Every new world's monsters are tougher.
 	m.hp = ceili(m.hp * (1.0 + 0.4 * (world_no - 1)))
+	# The figures stand about as tall as the player.
+	m.size *= 1.45
 	m.node = Node3D.new()
 	m.mat = _unshaded(m.base)
-	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1, 1, 1)
-	body.mesh = bm
-	body.material_override = m.mat
-	body.position.y = 0.5
-	m.node.add_child(body)
+	# A small figure: legs, body, arms held out in front, and a head. Skin takes the monster's
+	# colour (and its hit flash); the clothes are a darker shade of it.
+	var cloth := _bit_mat(m.base.darkened(0.5))
+	var dark := Color(0.05, 0.05, 0.1)
 	for side in [-1.0, 1.0]:
-		_part(m, Vector3(0.24, 0.28, 0.06), Vector3(side * 0.22, 0.62, -0.51), Color.WHITE)
-		_part(m, Vector3(0.11, 0.14, 0.06), Vector3(side * 0.22, 0.58, -0.54), Color(0.05, 0.05, 0.1))
+		m.legs.append(_mlimb(m, Vector3(side * 0.12, 0.4, 0), Vector3(0.2, 0.4, 0.2), Vector3(0, -0.2, 0), cloth))
+		m.arms.append(_mlimb(m, Vector3(side * 0.31, 0.7, 0), Vector3(0.15, 0.36, 0.15), Vector3(0, -0.18, 0), m.mat))
+		_part(m, Vector3(0.1, 0.1, 0.02), Vector3(side * 0.09, 0.93, -0.185), Color.WHITE)
+		_part(m, Vector3(0.05, 0.06, 0.02), Vector3(side * 0.08, 0.92, -0.195), dark)
+		_part(m, Vector3(0.13, 0.03, 0.02), Vector3(side * 0.09, 1.0, -0.19), dark).rotation.z = -side * 0.4
 		if kind == 3:
-			_part(m, Vector3(0.7, 0.08, 0.5), Vector3(side * 0.8, 0.7, 0.0), Color(0.2, 0.6, 0.75))
-	_part(m, Vector3(0.5, 0.1, 0.06), Vector3(0, 0.3, -0.51), Color(0.05, 0.05, 0.1))
+			_part(m, Vector3(0.55, 0.05, 0.32), Vector3(side * 0.5, 0.66, 0.12), Color(0.2, 0.6, 0.75))
+	_mlimb(m, Vector3(0, 0.57, 0), Vector3(0.46, 0.34, 0.26), Vector3.ZERO, cloth)
+	_mlimb(m, Vector3(0, 0.9, 0), Vector3(0.36, 0.34, 0.36), Vector3.ZERO, m.mat)
+	_part(m, Vector3(0.18, 0.04, 0.02), Vector3(0, 0.8, -0.185), dark)
 	if kind == 9:
-		_part(m, Vector3(1.05, 0.18, 1.05), Vector3(0, 1.08, 0), Color(1.0, 0.85, 0.2))
-		for cx in [-0.42, 0.0, 0.42]:
-			_part(m, Vector3(0.18, 0.3, 0.18), Vector3(cx, 1.3, -0.42), Color(1.0, 0.85, 0.2))
-			_part(m, Vector3(0.18, 0.3, 0.18), Vector3(cx, 1.3, 0.42), Color(1.0, 0.85, 0.2))
+		_part(m, Vector3(0.42, 0.08, 0.42), Vector3(0, 1.1, 0), Color(1.0, 0.85, 0.2))
+		for cx in [-0.17, 0.0, 0.17]:
+			_part(m, Vector3(0.07, 0.12, 0.07), Vector3(cx, 1.2, -0.17), Color(1.0, 0.85, 0.2))
+			_part(m, Vector3(0.07, 0.12, 0.07), Vector3(cx, 1.2, 0.17), Color(1.0, 0.85, 0.2))
+		_part(m, Vector3(0.5, 0.55, 0.04), Vector3(0, 0.45, 0.17), Color(0.75, 0.1, 0.15))
 	if kind == 4:
-		_part(m, Vector3(0.3, 0.3, 0.2), Vector3(0, 0.3, -0.55), Color(1.0, 0.6, 0.1))
+		_part(m, Vector3(0.16, 0.12, 0.08), Vector3(0, 0.8, -0.2), Color(1.0, 0.6, 0.1))
 	elif kind == 5:
-		_part(m, Vector3(0.12, 0.35, 0.12), Vector3(0, 1.15, 0), Color(1.0, 0.85, 0.2))
+		_part(m, Vector3(0.06, 0.2, 0.06), Vector3(0, 1.17, 0), Color(1.0, 0.85, 0.2))
 	elif kind == 6:
-		_part(m, Vector3(1.1, 0.3, 1.1), Vector3(0, 0.95, 0), Color(0.35, 0.37, 0.42))
+		_part(m, Vector3(0.42, 0.14, 0.42), Vector3(0, 1.05, 0), Color(0.35, 0.37, 0.42))
+		_part(m, Vector3(0.5, 0.3, 0.3), Vector3(0, 0.6, 0), Color(0.35, 0.37, 0.42))
 	elif kind == 7:
-		_part(m, Vector3(0.08, 1.02, 1.02), Vector3(0, 0.5, 0), Color(0.05, 0.25, 0.15))
+		_part(m, Vector3(0.04, 0.36, 0.38), Vector3(0, 0.9, 0), Color(0.05, 0.25, 0.15))
 	add_child(m.node)
 	mobs.append(m)
 
@@ -2471,6 +2496,15 @@ func _update_mobs(dt: float) -> void:
 		m.node.position = m.pos
 		m.node.rotation.y = atan2(-dir.x, -dir.z)
 		m.node.scale = Vector3(m.size / sqrt(m.squash), m.size * m.squash, m.size / sqrt(m.squash)) * grow
+		if awake:
+			m.walk += dt * (Vector2(m.vel.x, m.vel.z).length() * 2.5 + 1.5)
+		var sw := sin(m.walk) * 0.7
+		for i in 2:
+			var sgn := 1.0 if i == 0 else -1.0
+			m.legs[i].rotation.x = sw * sgn
+			m.arms[i].rotation.x = 1.35 + sw * 0.25 * sgn
+			if m.kind == 3:
+				m.arms[i].rotation = Vector3(0, 0, sgn * (1.3 + sw * 0.3))
 		m.flash = maxf(m.flash - dt, 0.0)
 		if m.flash > 0.0 or (m.fuse >= 0.0 and fmod(m.fuse, 0.2) > 0.1):
 			m.mat.albedo_color = Color.WHITE
