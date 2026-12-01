@@ -602,7 +602,7 @@ class Hud:
 				# How to fly it stays on screen for as long as the ride lasts.
 				var how := ""
 				if g.riding.kind == 3:
-					how = "חץ למעלה – עולים  ·  חץ למטה – יורדים  ·  הכפתור הכתום – אש" if g.touch_mode else "רווח – עולים  ·  Shift – יורדים  ·  קליק שמאלי – כדור אש"
+					how = "חץ למעלה – עולים  ·  חץ למטה – יורדים  ·  הכפתור הכתום – אש" if g.touch_mode else "רווח – עולים  ·  Shift – יורדים  ·  Ctrl או קליק – כדור אש"
 				elif g.riding.kind == 1:
 					how = "חץ למעלה – עולים  ·  חץ למטה – יורדים" if g.touch_mode else "רווח – עולים  ·  Shift – יורדים"
 				if how != "":
@@ -714,7 +714,7 @@ class Hud:
 					"עכבר – מסתכלים  ·  WASD – הולכים  ·  רווח – קופצים",
 					"בוחרים מה מחזיקים ביד (1 עד 9 או גלגלת), וקליק שמאלי משתמש בו:",
 					"קוביה – בונים  ·  מכוש – חופרים  ·  נשק – תוקפים  ·  קסם – בניין שלם",
-					"קליק ימני – שוברים תמיד  ·  כל הקוביות והקסמים – E",
+					"Ctrl או X – כמו קליק שמאלי, ומכוון לבד  ·  קליק ימני – שוברים  ·  החנות – E",
 					"תעופה – F  ·  ביטול – Z  ·  רכב – R  ·  מבט מבפנים או מאחור – V",
 					"המטרה: למצוא 5 כוכבי זהב (החץ למעלה מראה לאן) ולנצח את מלך המפלצות!",
 					"מטבעות ממפלצות וממשימות קונים נשקים, רכבים וקסמים ב-E",
@@ -3546,9 +3546,14 @@ func _process(delta: float) -> void:
 			hold_t -= dt
 			var l := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 			var r := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-			if (l or r) and hold_t <= 0.0:
+			# Ctrl (or X) uses what is held, like a left click, and aims a weapon at the nearest monster ahead.
+			var key := Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_X)
+			if (l or r or key) and hold_t <= 0.0:
 				hold_t = 0.2
-				_act(cam.position, _aim(), not l)
+				if key and not l and not r:
+					_touch_use(cam.position, _aim())
+				else:
+					_act(cam.position, _aim(), not l)
 		_update_mobs(dt)
 		_update_shots(dt)
 		_update_fuses(dt)
