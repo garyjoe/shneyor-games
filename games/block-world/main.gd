@@ -76,9 +76,12 @@ const W_HAMMER := 204
 const W_FREEZE := 205
 const W_ROCKET := 206
 const W_BOLT := 207
+const W_HOOK := 208
+const W_PAINT := 209
 const V_CAR := 300
 const V_PLANE := 301
 const V_BOAT := 302
+const V_DRAGON := 303
 
 const NAMES := {
 	GRASS: "דשא", DIRT: "אדמה", STONE: "אבן", SAND: "חול", LOG: "גזע", LEAVES: "עלים",
@@ -95,11 +98,13 @@ const NAMES := {
 	W_PICK: "מכוש – חופרים ושוברים", W_SWORD: "חרב", W_BLASTER: "רובה קסם", W_BOMB: "פצצה",
 	W_HAMMER: "פטיש ענק – מעיף את כל מי שקרוב", W_FREEZE: "קרן קרח – מקפיאה אויבים",
 	W_ROCKET: "משגר טילים – מתפוצץ בלי לשבור קוביות", W_BOLT: "מטה ברק – ברק שקופץ בין אויבים",
+	W_HOOK: "וו טיפוס – יורים על קיר ועפים אליו", W_PAINT: "רובה צבע – צובע קוביות ומפלצות",
+	V_DRAGON: "דרקון – עפים עליו ויורקים אש",
 	V_CAR: "מכונית – נוסעים ודורסים מפלצות", V_PLANE: "מטוס – טסים בשמיים", V_BOAT: "סירה – שטים על המים",
 }
 const SHORT := {
 	ST_HOUSE: "בית", ST_TOWER: "מגדל", ST_TREE: "עץ ענק", ST_RAINBOW: "קשת בענן",
-	ST_PYRAMID: "פירמידה", CANNON: "תותח", FIREWORK: "זיקוק", PET: "כלב רובוט", V_CAR: "מכונית", V_PLANE: "מטוס", V_BOAT: "סירה", W_PICK: "מכוש", W_HAMMER: "פטיש ענק", W_FREEZE: "קרן קרח", W_ROCKET: "טילים", W_BOLT: "מטה ברק", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
+	ST_PYRAMID: "פירמידה", W_HOOK: "וו טיפוס", W_PAINT: "רובה צבע", V_DRAGON: "דרקון", CANNON: "תותח", FIREWORK: "זיקוק", PET: "כלב רובוט", V_CAR: "מכונית", V_PLANE: "מטוס", V_BOAT: "סירה", W_PICK: "מכוש", W_HAMMER: "פטיש ענק", W_FREEZE: "קרן קרח", W_ROCKET: "טילים", W_BOLT: "מטה ברק", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
 }
 const COLORS := {
 	GRASS: Color(0.36, 0.72, 0.25), DIRT: Color(0.55, 0.38, 0.22), STONE: Color(0.55, 0.56, 0.6),
@@ -117,16 +122,16 @@ const COLORS := {
 }
 const RAINBOW_IDS := [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE]
 const PALETTE := [
-	W_PICK, W_SWORD, W_BLASTER, W_BOMB, W_HAMMER, W_FREEZE, W_ROCKET, W_BOLT, BOOM, TRAMP,
-	V_CAR, V_PLANE, V_BOAT, LAMP, ST_HOUSE, ST_TOWER, ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND,
+	W_PICK, W_SWORD, W_BLASTER, W_BOMB, W_HAMMER, W_FREEZE, W_ROCKET, W_BOLT, W_HOOK, W_PAINT, BOOM, TRAMP,
+	V_CAR, V_PLANE, V_BOAT, V_DRAGON, LAMP, ST_HOUSE, ST_TOWER, ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND,
 	LOG, LEAVES, PLANKS, BRICK, SBRICK, GLASS, WATER, SNOW, GOLD, GEM,
 	RAINBOW, BLACK, MAGMA, ICE, CACTUS, CANNON, FIREWORK, PET,
 	RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK,
 ]
-const PAL_COLS := 10
+const PAL_COLS := 11
 const PRICES := {
 	W_BLASTER: 30, W_BOMB: 40, W_HAMMER: 60, W_FREEZE: 80, W_ROCKET: 120, W_BOLT: 150,
-	V_CAR: 40, V_BOAT: 40, V_PLANE: 120,
+	V_CAR: 40, V_BOAT: 40, V_PLANE: 120, V_DRAGON: 200, W_HOOK: 70, W_PAINT: 35,
 	ST_TREE: 20, ST_HOUSE: 30, ST_RAINBOW: 40, ST_TOWER: 50, ST_PYRAMID: 60,
 	CANNON: 50, FIREWORK: 15, PET: 80,
 	BOOM: 25, TRAMP: 20, LAMP: 15, RAINBOW: 20, GOLD: 30, GEM: 40, MAGMA: 30, ICE: 20, CACTUS: 20,
@@ -228,6 +233,7 @@ class Shot:
 	var vel: Vector3
 	var kind := 0   # 0 blaster, 1 bomb, 2 ice, 3 rocket, 4 a monster's fireball
 	var life := 3.0
+	var tint := 0
 
 
 class Veh:
@@ -407,6 +413,12 @@ class Hud:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.05, 0), c + Vector2(u * 0.12, 0), c + Vector2(-u * 0.12, u * 0.38), c + Vector2(-u * 0.24, u * 0.38)]), Color(0.2, 0.45, 0.95))
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.05, 0), c + Vector2(u * 0.12, 0), c + Vector2(-u * 0.12, -u * 0.38), c + Vector2(-u * 0.24, -u * 0.38)]), Color(0.2, 0.45, 0.95))
 				draw_rect(Rect2(c + Vector2(-u * 0.42, -u * 0.2), Vector2(u * 0.08, u * 0.4)), Color(0.9, 0.2, 0.2))
+			elif it == V_DRAGON:
+				draw_rect(Rect2(c + Vector2(-u * 0.3, -u * 0.02), Vector2(u * 0.5, u * 0.26)), Color(0.25, 0.7, 0.3))
+				draw_rect(Rect2(c + Vector2(u * 0.14, -u * 0.26), Vector2(u * 0.26, u * 0.26)), Color(0.25, 0.7, 0.3))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.2, 0), c + Vector2(-u * 0.02, -u * 0.4), c + Vector2(u * 0.1, 0)]), Color(0.15, 0.5, 0.25))
+				draw_circle(c + Vector2(u * 0.3, -u * 0.16), u * 0.05, Color(1.0, 0.9, 0.2))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(u * 0.4, -u * 0.08), c + Vector2(u * 0.48, 0.0), c + Vector2(u * 0.4, u * 0.06)]), Color(1.0, 0.5, 0.1))
 			else:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.4, u * 0.08), c + Vector2(u * 0.4, u * 0.08), c + Vector2(u * 0.26, u * 0.32), c + Vector2(-u * 0.26, u * 0.32)]), Color(0.6, 0.38, 0.2))
 				draw_line(c + Vector2(0, u * 0.08), c + Vector2(0, -u * 0.38), Color(0.4, 0.25, 0.12), u * 0.06)
@@ -440,6 +452,14 @@ class Hud:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(u * 0.14, -u * 0.16), c + Vector2(u * 0.4, 0), c + Vector2(u * 0.14, u * 0.16)]), Color(0.95, 0.3, 0.2))
 			elif it == W_BOLT:
 				draw_polyline(PackedVector2Array([c + Vector2(u * 0.12, -u * 0.38), c + Vector2(-u * 0.14, -u * 0.02), c + Vector2(u * 0.1, -u * 0.02), c + Vector2(-u * 0.14, u * 0.38)]), Color(1.0, 0.9, 0.2), u * 0.1)
+			elif it == W_HOOK:
+				draw_line(c + Vector2(-u * 0.32, u * 0.32), c + Vector2(u * 0.1, -u * 0.1), Color(0.6, 0.45, 0.25), u * 0.07)
+				draw_arc(c + Vector2(u * 0.1, -u * 0.1), u * 0.2, -PI * 0.9, PI * 0.35, 10, Color(0.85, 0.88, 0.95), u * 0.09)
+			elif it == W_PAINT:
+				draw_rect(Rect2(c + Vector2(-u * 0.32, -u * 0.14), Vector2(u * 0.5, u * 0.2)), Color(0.9, 0.9, 0.95))
+				draw_rect(Rect2(c + Vector2(-u * 0.3, 0), Vector2(u * 0.16, u * 0.28)), Color(0.5, 0.5, 0.6))
+				for k in 3:
+					draw_circle(c + Vector2(u * 0.28, -u * 0.2 + k * u * 0.16), u * 0.08, COLORS[[RED, YELLOW, BLUE][k]])
 			else:
 				draw_circle(c + Vector2(0, u * 0.06), u * 0.26, Color(0.1, 0.1, 0.13))
 				draw_line(c + Vector2(u * 0.1, -u * 0.18), c + Vector2(u * 0.24, -u * 0.34), Color(0.8, 0.6, 0.3), u * 0.06)
@@ -761,6 +781,12 @@ var coin_nodes: Array = []
 var portal_pos := Vector3.INF
 var vaults: Array = []
 var speed_t := 0.0
+var hook_t := 0.0
+var flying_hint := false
+var hook_to := Vector3.ZERO
+var hook_line: MeshInstance3D
+var paint_i := 0
+var goblin_t := 40.0
 var power_t := 0.0
 var gliding := false
 var chute: Node3D
@@ -1549,6 +1575,16 @@ func _update_player(dt: float, active: bool) -> void:
 			vel.y = JUMP * (1.3 if speed_t > 0.0 else 1.0)
 			_play("jump")
 
+	if hook_t > 0.0:
+		# Reeled in along the rope.
+		hook_t -= dt
+		gliding = false
+		var pull := hook_to - (pos + Vector3(0, 0.9, 0))
+		if pull.length() < 1.3:
+			hook_t = 0.0
+			vel = Vector3(0, 5.0, 0)
+		else:
+			vel = pull.normalized() * 24.0
 	var p := pos
 	var hit_wall := false
 	p.x += vel.x * dt
@@ -1589,6 +1625,8 @@ func _update_player(dt: float, active: bool) -> void:
 				_play("boing")
 		else:
 			vel.y = 0.0
+	if hook_t > 0.0 and hit_wall:
+		hook_t = 0.0
 	# Walking into a single step hops onto it.
 	if hit_wall and on_ground and not flying and wish.length() > 0.2:
 		if not _blocked(p + wish.normalized() * 0.5 + Vector3(0, 1.05, 0), PW, PH):
@@ -1665,6 +1703,14 @@ func _fill_item(into: Node3D, it: int) -> void:
 					[Vector3(0.03, 0.06, 0.1), Vector3(0, 0.09, -0.08), dark]]
 			W_HAMMER:
 				parts = [[Vector3(0.045, 0.045, 0.5), Vector3.ZERO, wood], [Vector3(0.22, 0.16, 0.16), Vector3(0, 0, -0.24), steel]]
+			W_HOOK:
+				parts = [[Vector3(0.07, 0.09, 0.3), Vector3.ZERO, dark], [Vector3(0.055, 0.14, 0.07), Vector3(0, -0.1, 0.08), wood],
+					[Vector3(0.03, 0.03, 0.2), Vector3(0, 0, -0.24), steel], [Vector3(0.2, 0.03, 0.03), Vector3(0, 0, -0.34), steel],
+					[Vector3(0.03, 0.03, 0.1), Vector3(-0.09, 0, -0.3), steel], [Vector3(0.03, 0.03, 0.1), Vector3(0.09, 0, -0.3), steel]]
+			W_PAINT:
+				parts = [[Vector3(0.07, 0.09, 0.32), Vector3.ZERO, Color(0.9, 0.9, 0.95)], [Vector3(0.055, 0.14, 0.07), Vector3(0, -0.1, 0.09), dark],
+					[Vector3(0.05, 0.05, 0.12), Vector3(0, 0.01, -0.22), dark], [Vector3(0.09, 0.09, 0.09), Vector3(0, 0.1, 0.02), COLORS[RED]],
+					[Vector3(0.09, 0.09, 0.09), Vector3(0, 0.1, 0.12), COLORS[BLUE]], [Vector3(0.06, 0.06, 0.03), Vector3(0, 0.01, -0.29), COLORS[YELLOW]]]
 			W_BOLT:
 				parts = [[Vector3(0.03, 0.03, 0.45), Vector3.ZERO, wood], [Vector3(0.09, 0.09, 0.09), Vector3(0, 0, -0.26), Color(1.0, 0.9, 0.2)]]
 			W_BOMB:
@@ -1744,7 +1790,7 @@ func _update_body(dt: float) -> void:
 	var moving := Vector2(vel.x, vel.z).length()
 	var sit := riding != null
 	if sit:
-		body.position = riding.pos + Vector3(0, [0.75, 0.75, 0.2][riding.kind], 0.0)
+		body.position = riding.pos + Vector3(0, [0.75, 0.75, 0.2, 1.3][riding.kind], 0.0)
 		body.rotation.y = riding.yaw
 	else:
 		body.position = pos
@@ -1805,6 +1851,25 @@ func _spawn_vehicle(kind: int, at: Vector3) -> void:
 		v.spin.append(_vpart(v, Vector3(1.5, 0.12, 0.06), Vector3(0, 0.7, -1.88), dark))
 		for sx in [-0.5, 0.5]:
 			_vpart(v, Vector3(0.15, 0.35, 0.35), Vector3(sx, 0.18, -0.4), dark)
+	elif kind == 3:
+		var scale := Color(0.25, 0.7, 0.3)
+		var belly := Color(0.95, 0.85, 0.4)
+		_vpart(v, Vector3(0.9, 0.8, 2.4), Vector3(0, 0.9, 0), scale)
+		_vpart(v, Vector3(0.7, 0.2, 2.0), Vector3(0, 0.45, 0), belly)
+		_vpart(v, Vector3(0.5, 0.5, 0.9), Vector3(0, 1.3, -1.5), scale)
+		_vpart(v, Vector3(0.62, 0.5, 0.85), Vector3(0, 1.6, -2.15), scale)
+		_vpart(v, Vector3(0.4, 0.14, 0.3), Vector3(0, 1.42, -2.6), Color(0.15, 0.5, 0.25))
+		_vpart(v, Vector3(0.4, 0.4, 1.3), Vector3(0, 0.9, 1.8), scale)
+		_vpart(v, Vector3(0.22, 0.22, 0.9), Vector3(0, 0.95, 2.8), scale)
+		_vpart(v, Vector3(0.5, 0.3, 0.3), Vector3(0, 1.0, 3.3), Color(0.9, 0.3, 0.2))
+		for sx in [-1.0, 1.0]:
+			_vpart(v, Vector3(0.1, 0.12, 0.04), Vector3(sx * 0.2, 1.72, -2.58), Color(1.0, 0.9, 0.2))
+			_vpart(v, Vector3(0.08, 0.3, 0.08), Vector3(sx * 0.2, 1.98, -1.9), belly)
+			v.spin.append(_vpart(v, Vector3(2.2, 0.08, 1.3), Vector3(sx * 1.5, 1.3, -0.1), Color(0.15, 0.5, 0.25)))
+			for fz in [-0.8, 0.8]:
+				_vpart(v, Vector3(0.22, 0.5, 0.22), Vector3(sx * 0.4, 0.25, fz), scale)
+		for k in 4:
+			_vpart(v, Vector3(0.12, 0.25, 0.25), Vector3(0, 1.4, -0.9 + k * 0.6), Color(0.9, 0.3, 0.2))
 	else:
 		_vpart(v, Vector3(1.5, 0.45, 3.0), Vector3(0, 0.25, 0), Color(0.6, 0.38, 0.2))
 		_vpart(v, Vector3(1.1, 0.1, 2.4), Vector3(0, 0.5, 0), Color(0.8, 0.6, 0.35))
@@ -1834,6 +1899,9 @@ func _toggle_ride() -> void:
 		_say("ג'ויסטיק – נוסעים ופונים" if touch_mode else "W/S – נוסעים  ·  A/D – פונים")
 		if riding.kind == 1:
 			_say("קפיצה – עולים  ·  החץ למטה – יורדים" if touch_mode else "רווח – עולים  ·  Shift – יורדים")
+		elif riding.kind == 3:
+			flying_hint = true
+			_say("קפיצה – עולים  ·  הכפתור הגדול – יורקים אש" if touch_mode else "רווח – עולים  ·  Shift – יורדים  ·  קליק – יורקים אש")
 
 
 func _update_vehicles(dt: float, active: bool) -> void:
@@ -1851,7 +1919,9 @@ func _update_vehicles(dt: float, active: bool) -> void:
 		v.node.position = v.pos
 		v.node.rotation.y = v.yaw
 		for w in v.spin:
-			if v.kind == 1:
+			if v.kind == 3:
+				w.rotation.z = sin(Time.get_ticks_msec() * 0.009) * 0.55 * signf(w.position.x)
+			elif v.kind == 1:
 				w.rotation.z += dt * (6.0 + absf(v.speed) * 2.0)
 			else:
 				w.rotation.x -= v.speed * dt * 3.0
@@ -1887,7 +1957,7 @@ func _update_vehicles(dt: float, active: bool) -> void:
 
 
 func _drive(v: Veh, dt: float, inp: Vector2, up: bool, down: bool) -> void:
-	var top: float = [14.0, 20.0, 11.0][v.kind]
+	var top: float = [14.0, 20.0, 11.0, 17.0][v.kind]
 	var here := _blk(floori(v.pos.x), floori(v.pos.y + 0.3), floori(v.pos.z))
 	var below := _blk(floori(v.pos.x), floori(v.pos.y - 0.2), floori(v.pos.z))
 	var afloat := here == WATER or below == WATER
@@ -1902,7 +1972,7 @@ func _drive(v: Veh, dt: float, inp: Vector2, up: bool, down: bool) -> void:
 	var grip := clampf(absf(v.speed) / 4.0, 0.0, 1.0)
 	v.yaw -= inp.x * dt * 2.1 * grip * (1.0 if v.speed >= 0.0 else -1.0)
 	var fwd := Vector3(-sin(v.yaw), 0, -cos(v.yaw))
-	if v.kind == 1 and absf(v.speed) > 5.0:
+	if (v.kind == 1 and absf(v.speed) > 5.0) or v.kind == 3:
 		v.vy = lerpf(v.vy, ((1.0 if up else 0.0) - (1.0 if down else 0.0)) * 7.0, minf(1.0, dt * 4.0))
 	elif v.kind == 2 and afloat:
 		v.vy = 2.0 if _blk(floori(v.pos.x), floori(v.pos.y + 0.45), floori(v.pos.z)) == WATER else 0.0
@@ -1919,7 +1989,7 @@ func _drive(v: Veh, dt: float, inp: Vector2, up: bool, down: bool) -> void:
 		if _blocked(p, w, h):
 			# Cars climb a single step; everything else just stops.
 			var stepped := p + Vector3(0, 1.05, 0)
-			if v.kind != 1 and v.ground and not _blocked(stepped, w, h):
+			if v.kind != 1 and v.kind != 3 and v.ground and not _blocked(stepped, w, h):
 				p = stepped
 			else:
 				p = before
@@ -1960,6 +2030,9 @@ func _announce(s: String) -> void:
 ## a magic item raises a whole building. dig: break whatever is held (right click).
 func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 	var it := hotbar[sel]
+	if riding != null and riding.kind == 3 and not dig:
+		_dragon_fire()
+		return
 	if riding != null:
 		o = riding.pos + Vector3(0, 1.6, 0)
 	else:
@@ -2051,6 +2124,26 @@ func _attack(o: Vector3, d: Vector3, it: int) -> void:
 			if away.length() < 4.6 + m.size * 0.5:
 				away.y = 0.0
 				_hurt_mob(m, 3, away.normalized() * 10.0 + Vector3(0, 8, 0))
+		return
+	if it == W_HOOK:
+		cool = 0.5
+		_play("zap")
+		var grab := _raycast(o, d, 42.0)
+		if grab.is_empty() or riding != null:
+			_beam(o + d * 1.5 - Vector3(0, 0.4, 0), o + d * 9.0)
+			_say("הוו צריך משהו להיתפס בו")
+			return
+		hook_to = Vector3(grab[1]) + Vector3.ONE * 0.5
+		hook_t = 2.5
+		flying = false
+		return
+	if it == W_PAINT:
+		cool = 0.25
+		var shade: int = [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK][paint_i % 7]
+		paint_i += 1
+		_shoot(5, o + d * 0.6, d * 30.0, COLORS[shade], 0.16)
+		shots.back().tint = shade
+		_play("ice")
 		return
 	if it == W_BOLT:
 		# Lightning strikes the monster aimed at, then jumps to two more nearby.
@@ -2188,10 +2281,49 @@ func _update_shots(dt: float) -> void:
 				_blast(s.pos - back * 0.4, 3.2)
 			4:
 				_burst(s.pos, Color(1.0, 0.5, 0.1), 5)
+			5:
+				_burst(s.pos, COLORS[s.tint], 10)
+				if target != null:
+					target.base = COLORS[s.tint]
+					_hurt_mob(target, 1, Vector3.ZERO)
+				else:
+					_paint(s.pos - back * 0.3, s.tint)
 			_:
 				if target != null:
 					_hurt_mob(target, 2, back * 5.0 + Vector3(0, 3, 0))
 				_burst(s.pos, Color(0.5, 1.0, 1.0), 4)
+
+
+## A splash of paint: plain blocks close by take the colour.
+func _paint(c: Vector3, shade: int) -> void:
+	for dy in range(-1, 2):
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				var x := floori(c.x) + dx
+				var y := floori(c.y) + dy
+				var z := floori(c.z) + dz
+				var id := _blk(x, y, z)
+				if id >= GRASS and id <= BLACK and id != GLASS and id != WATER and absi(dx) + absi(dy) + absi(dz) < 3:
+					_setb(x, y, z, shade)
+	_commit()
+	_play("place")
+
+
+func _dragon_fire() -> void:
+	if cool > 0.0:
+		return
+	cool = 0.45
+	var fwd := Vector3(-sin(riding.yaw), 0, -cos(riding.yaw))
+	var from := riding.pos + fwd * 2.8 + Vector3(0, 1.5, 0)
+	var dir := (fwd + Vector3(0, -0.2, 0)).normalized()
+	var best := 34.0
+	for m in mobs:
+		var to: Vector3 = m.pos + Vector3(0, m.size * 0.5, 0) - from
+		if to.length() < best and fwd.dot(to.normalized()) > 0.35:
+			best = to.length()
+			dir = to.normalized()
+	_shoot(3, from, dir * 28.0, Color(1.0, 0.5, 0.1), 0.32)
+	_play("spit")
 
 
 ## An explosion that hurts monsters and leaves the blocks alone.
@@ -2465,6 +2597,13 @@ func _spawn_mob(kind: int, at: Vector3 = Vector3.INF) -> void:
 			m.size = 0.55
 			m.hp = 1
 			m.speed = 4.4
+		10:
+			m.base = Color(1.0, 0.82, 0.2)
+			m.size = 0.62
+			m.hp = 2
+			m.speed = 9.0
+			m.hurts = 0
+			m.summon = 35.0
 		9:
 			m.base = Color(0.6, 0.1, 0.15)
 			m.size = 3.0
@@ -2492,6 +2631,9 @@ func _spawn_mob(kind: int, at: Vector3 = Vector3.INF) -> void:
 	_mlimb(m, Vector3(0, 0.57, 0), Vector3(0.46, 0.34, 0.26), Vector3.ZERO, cloth)
 	_mlimb(m, Vector3(0, 0.9, 0), Vector3(0.36, 0.34, 0.36), Vector3.ZERO, m.mat)
 	_part(m, Vector3(0.18, 0.04, 0.02), Vector3(0, 0.8, -0.185), dark)
+	if kind == 10:
+		_part(m, Vector3(0.34, 0.36, 0.22), Vector3(0, 0.6, 0.24), Color(0.5, 0.32, 0.15))
+		_part(m, Vector3(0.3, 0.14, 0.3), Vector3(0, 1.14, 0), Color(0.2, 0.6, 0.25))
 	if kind == 9:
 		_part(m, Vector3(0.42, 0.08, 0.42), Vector3(0, 1.1, 0), Color(1.0, 0.85, 0.2))
 		for cx in [-0.17, 0.0, 0.17]:
@@ -2509,6 +2651,15 @@ func _spawn_mob(kind: int, at: Vector3 = Vector3.INF) -> void:
 		_part(m, Vector3(0.04, 0.36, 0.38), Vector3(0, 0.9, 0), Color(0.05, 0.25, 0.15))
 	add_child(m.node)
 	mobs.append(m)
+
+
+## Monsters that fight; the gold goblin only runs.
+func _fighters() -> int:
+	var n := 0
+	for m in mobs:
+		if m.kind != 10:
+			n += 1
+	return n
 
 
 func _hurt_mob(m: Mob, dmg: int, push: Vector3) -> void:
@@ -2530,6 +2681,12 @@ func _kill_mob(m: Mob) -> void:
 	_play("pop")
 	m.node.queue_free()
 	mobs.erase(m)
+	if m.kind == 10:
+		_gain(40)
+		fireworks = 2.5
+		_announce("תפסתם את שדון הזהב!  +40 מטבעות")
+		_play("win")
+		return
 	kills += 1
 	_stat("kills")
 	if m.kind != 9 and rng.randf() < 0.28:
@@ -2541,7 +2698,7 @@ func _kill_mob(m: Mob) -> void:
 	if m.kind == 7:
 		for side in [-0.5, 0.5]:
 			_spawn_mob(8, m.pos + Vector3(side, 0.3, 0))
-	if mobs.is_empty():
+	if _fighters() == 0:
 		_announce("ניצחתם את גל %d!  +10 מטבעות" % wave)
 		_gain(10)
 		stats["wave"] = maxi(int(stats.get("wave", 0)), wave)
@@ -2612,6 +2769,16 @@ func _update_mobs(dt: float) -> void:
 		if regen > 7.0:
 			regen = 0.0
 			hp += 1
+	# Now and then a gold goblin turns up with a sack of coins and runs for it.
+	goblin_t -= dt
+	if goblin_t <= 0.0:
+		goblin_t = rng.randf_range(70.0, 110.0)
+		if pos.y > 8.0 and riding == null:
+			var ga := rng.randf() * TAU
+			_spawn_mob(10, _on_ground(pos.x + cos(ga) * 11.0, pos.z + sin(ga) * 11.0))
+			toast = "שדון הזהב! תפסו אותו לפני שיברח עם המטבעות"
+			toast_t = 5.0
+			_play("coin")
 	var crowned := _stars_here() >= 5 and portal_pos == Vector3.INF
 	if crowned:
 		var has_king := false
@@ -2626,7 +2793,7 @@ func _update_mobs(dt: float) -> void:
 				_spawn_mob(9, _on_ground(pos.x + cos(a) * 12.0, pos.z + sin(a) * 12.0))
 				_announce("מלך המפלצות הגיע!")
 				_play("wave")
-	elif mobs.is_empty() and portal_pos == Vector3.INF:
+	elif _fighters() == 0 and portal_pos == Vector3.INF:
 		wave_t -= dt
 		if wave_t <= 0.0:
 			_start_wave()
@@ -2650,6 +2817,15 @@ func _update_mobs(dt: float) -> void:
 			m.vel = m.vel.lerp(want, minf(1.0, dt * 2.5))
 		else:
 			var go := dir
+			if m.kind == 10:
+				go = -dir
+				m.summon -= dt
+				if m.summon <= 0.0:
+					_burst(m.pos + Vector3(0, 0.5, 0), m.base, 8)
+					m.node.queue_free()
+					mobs.erase(m)
+					_say("שדון הזהב ברח...")
+					continue
 			if m.kind == 9 and awake:
 				# The king throws fire and calls helpers.
 				m.summon -= dt
@@ -2751,6 +2927,8 @@ func _update_mobs(dt: float) -> void:
 					_hurt_player(3, dir)
 				if wave == 0:
 					return
+		elif close and m.kind == 10:
+			_kill_mob(m)
 		elif close and awake:
 			_hurt_player(m.hurts, dir)
 			if wave == 0:
@@ -3196,6 +3374,15 @@ func _build_pet() -> void:
 
 
 func _update_fun(dt: float) -> void:
+	if hook_line == null:
+		hook_line = _pick_box(Vector3(0.05, 0.05, 1.0), Vector3.ZERO, Color(0.85, 0.88, 0.95))
+	hook_line.visible = hook_t > 0.0
+	if hook_t > 0.0:
+		var a := pos + Vector3(0, 1.1, 0)
+		var rope := hook_to - a
+		if rope.length() > 0.2:
+			hook_line.look_at_from_position(a + rope * 0.5, hook_to, Vector3.RIGHT if absf(rope.normalized().y) > 0.98 else Vector3.UP)
+			hook_line.scale = Vector3(1, 1, rope.length())
 	speed_t = maxf(speed_t - dt, 0.0)
 	power_t = maxf(power_t - dt, 0.0)
 	# What monsters dropped.
@@ -3660,7 +3847,7 @@ func _touch_down(i: int, p: Vector2) -> void:
 ## On a touch screen a weapon aims itself at the nearest monster roughly ahead.
 func _touch_use(o: Vector3, d: Vector3) -> void:
 	var it := hotbar[sel]
-	if it >= 200 and it < 300 and it != W_PICK:
+	if it >= 200 and it < 300 and it != W_PICK and it != W_HOOK and it != W_PAINT:
 		var best := 28.0
 		for m in mobs:
 			var to: Vector3 = m.pos + Vector3(0, m.size * 0.5, 0) - o
