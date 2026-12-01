@@ -602,7 +602,7 @@ class Hud:
 				# How to fly it stays on screen for as long as the ride lasts.
 				var how := ""
 				if g.riding.kind == 3:
-					how = "חץ למעלה – עולים  ·  חץ למטה – יורדים  ·  הכפתור הכתום – אש" if g.touch_mode else "רווח – עולים  ·  Shift – יורדים  ·  Ctrl או קליק – כדור אש"
+					how = "חץ למעלה – עולים  ·  חץ למטה – יורדים  ·  הכפתור הכתום – אש" if g.touch_mode else "רווח – עולים  ·  Shift – יורדים  ·  רווח פעמיים או קליק – כדור אש"
 				elif g.riding.kind == 1:
 					how = "חץ למעלה – עולים  ·  חץ למטה – יורדים" if g.touch_mode else "רווח – עולים  ·  Shift – יורדים"
 				if how != "":
@@ -714,7 +714,7 @@ class Hud:
 					"עכבר – מסתכלים  ·  WASD – הולכים  ·  רווח – קופצים",
 					"בוחרים מה מחזיקים ביד (1 עד 9 או גלגלת), וקליק שמאלי משתמש בו:",
 					"קוביה – בונים  ·  מכוש – חופרים  ·  נשק – תוקפים  ·  קסם – בניין שלם",
-					"Ctrl או X – כמו קליק שמאלי, ומכוון לבד  ·  קליק ימני – שוברים  ·  החנות – E",
+					"רווח פעמיים מהר – יורה ומכוון לבד  ·  קליק ימני – שוברים  ·  החנות – E",
 					"תעופה – F  ·  ביטול – Z  ·  רכב – R  ·  מבט מבפנים או מאחור – V",
 					"המטרה: למצוא 5 כוכבי זהב (החץ למעלה מראה לאן) ולנצח את מלך המפלצות!",
 					"מטבעות ממפלצות וממשימות קונים נשקים, רכבים וקסמים ב-E",
@@ -777,6 +777,7 @@ var flying := false
 var under_water := false
 var shake := 0.0
 var last_space := -10.0
+var space_fire := false
 
 const START_BAR := [W_PICK, W_SWORD, GRASS, PLANKS, BRICK, STONE, GLASS, LOG, SAND]
 var hotbar: Array[int] = [W_PICK, W_SWORD, GRASS, PLANKS, BRICK, STONE, GLASS, LOG, SAND]
@@ -2125,6 +2126,8 @@ func _attack(o: Vector3, d: Vector3, it: int) -> void:
 	if it == W_SWORD:
 		cool = 0.3
 		_play("swing")
+		# A flash in front of the blade, so that every swing can be seen.
+		_burst(o + d * 1.8 - Vector3(0, 0.3, 0), Color(1.0, 1.0, 1.0), 4)
 		for m in mobs.duplicate():
 			var to: Vector3 = m.pos + Vector3(0, m.size * 0.5, 0) - o
 			if to.length() < 3.3 + m.size * 0.5 and d.dot(to.normalized()) > 0.55:
@@ -3546,8 +3549,10 @@ func _process(delta: float) -> void:
 			hold_t -= dt
 			var l := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 			var r := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-			# Ctrl (or X) uses what is held, like a left click, and aims a weapon at the nearest monster ahead.
-			var key := Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_X)
+			# Space pressed twice (or X) uses what is held, like a left click, and aims a weapon at the nearest monster ahead.
+			if not Input.is_physical_key_pressed(KEY_SPACE):
+				space_fire = false
+			var key := space_fire or Input.is_physical_key_pressed(KEY_X)
 			if (l or r or key) and hold_t <= 0.0:
 				hold_t = 0.2
 				if key and not l and not r:
@@ -3840,8 +3845,11 @@ func _input(e: InputEvent) -> void:
 			_undo()
 		elif k == KEY_SPACE:
 			var now := Time.get_ticks_msec() / 1000.0
-			if now - last_space < 0.28:
-				_toggle_fly()
+			if now - last_space < 0.35:
+				# Two quick presses fire (and keep firing while the second is held).
+				space_fire = true
+				hold_t = 0.2
+				_touch_use(cam.position, _aim())
 				last_space = -10.0
 			else:
 				last_space = now
