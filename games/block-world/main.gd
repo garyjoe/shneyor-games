@@ -6,11 +6,11 @@ extends Node3D
 
 const SX := 192
 const SZ := 192
-const SY := 48
+const SY := 56
 const CH := 16
 const NCX := 12
 const NCZ := 12
-const SEA := 11
+const SEA := 19
 const GRAVITY := 26.0
 const JUMP := 8.4
 const WALK := 5.2
@@ -54,6 +54,10 @@ const BEDROCK := 27
 const MAGMA := 28
 const ICE := 29
 const CACTUS := 30
+const ORE_GOLD := 31
+const ORE_GEM := 32
+const ANCIENT := 33
+const CHEST := 34
 
 # Items that are not blocks: one-tap buildings and weapons.
 const ST_HOUSE := 100
@@ -80,6 +84,7 @@ const NAMES := {
 	PURPLE: "סגול", PINK: "ורוד", BLACK: "שחור", LAMP: "מנורה", BOOM: "קוביית נפץ",
 	TRAMP: "טרמפולינה", RAINBOW: "קשת", GOLD: "זהב", GEM: "יהלום",
 	MAGMA: "מגמה לוהטת", ICE: "קרח", CACTUS: "קקטוס",
+	ORE_GOLD: "עפרת זהב", ORE_GEM: "עפרת יהלום", ANCIENT: "אבן עתיקה", CHEST: "תיבת אוצר",
 	ST_HOUSE: "קסם: בית", ST_TOWER: "קסם: מגדל", ST_TREE: "קסם: עץ ענק",
 	ST_RAINBOW: "קסם: קשת בענן", ST_PYRAMID: "קסם: פירמידה",
 	W_PICK: "מכוש – חופרים ושוברים", W_SWORD: "חרב", W_BLASTER: "רובה קסם", W_BOMB: "פצצה",
@@ -102,6 +107,7 @@ const COLORS := {
 	BOOM: Color(0.9, 0.22, 0.15), TRAMP: Color(0.2, 0.5, 0.95), RAINBOW: Color(1, 1, 1),
 	GOLD: Color(1.0, 0.8, 0.2), GEM: Color(0.3, 0.9, 0.95), BEDROCK: Color(0.25, 0.25, 0.28),
 	MAGMA: Color(1.0, 0.45, 0.1), ICE: Color(0.7, 0.88, 1.0), CACTUS: Color(0.2, 0.6, 0.25),
+	ORE_GOLD: Color(1.0, 0.8, 0.2), ORE_GEM: Color(0.3, 0.9, 0.95), ANCIENT: Color(0.3, 0.38, 0.42), CHEST: Color(0.6, 0.38, 0.18),
 }
 const RAINBOW_IDS := [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE]
 const PALETTE := [
@@ -126,6 +132,7 @@ const MISSIONS := [
 	["נצחו 3 מפלצות", "kills", 3, 20],
 	["קנו משהו בחנות (פותחים עם +)", "bought", 1, 20],
 	["מצאו כוכב זהב – עקבו אחרי החץ", "stars", 1, 40],
+	["מצאו אוצר: חפרו מתחת ל-X האדום ועברו את המבוך", "treasure", 1, 60],
 	["נצחו גל 3 של מפלצות", "wave", 3, 40],
 	["קנו רכב וסעו בו 100 צעדים", "drive", 100, 40],
 	["בנו בניין קסם", "stamps", 1, 25],
@@ -476,9 +483,22 @@ class Hud:
 			draw_colored_polygon(PackedVector2Array([Vector2(0, -16), Vector2(11, 11), Vector2(0, 5), Vector2(-11, 11)]), Color(0.8, 0.5, 1.0) if g.portal_pos != Vector3.INF else Color(1.0, 0.85, 0.2))
 			draw_set_transform(Vector2.ZERO)
 			txtl(ac2.x + 28, 108, "%d צעדים" % int(Vector2(to.x, to.z).length()), 20, Color.WHITE)
+		draw_rect(Rect2(24, 134, 24, 18), Color(0.6, 0.38, 0.18))
+		draw_rect(Rect2(24, 140, 24, 3), Color(1.0, 0.85, 0.2))
+		var tw := txtl(58, 144, "אוצרות %d/%d" % [g._vaults_got(), g.vaults.size()], 21, Color(1.0, 0.8, 0.6))
+		var tre: Vector3 = g._treasure_pos()
+		if tre != Vector3.INF and not g.menu:
+			var to2: Vector3 = tre - g.pos
+			var f2 := Vector2(-sin(g.yaw), -cos(g.yaw))
+			var tc := Vector2(58 + tw + 30, 144)
+			draw_circle(tc, 16, Color(0, 0, 0, 0.45))
+			draw_set_transform(tc, atan2(to2.x * f2.y * -1.0 + to2.z * f2.x, to2.x * f2.x + to2.z * f2.y))
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -13), Vector2(9, 9), Vector2(0, 4), Vector2(-9, 9)]), Color(1.0, 0.35, 0.3))
+			draw_set_transform(Vector2.ZERO)
+			txtl(tc.x + 24, 144, "%d צעדים" % int(Vector2(to2.x, to2.z).length()), 19, Color.WHITE)
 		if not g.menu:
 			var ms: Array = g._mission()
-			txtl(22, 144, "משימה: %s (%d/%d)" % [ms[0], mini(int(g.stats.get(ms[1], 0)), ms[2]), ms[2]], 21, Color(0.6, 1.0, 0.7))
+			txtl(22, 178, "משימה: %s (%d/%d)" % [ms[0], mini(int(g.stats.get(ms[1], 0)), ms[2]), ms[2]], 21, Color(0.6, 1.0, 0.7))
 
 		# Hotbar.
 		for i in 10:
@@ -673,6 +693,8 @@ var star_nodes: Array = []
 var coin_pos: Array = []
 var coin_nodes: Array = []
 var portal_pos := Vector3.INF
+var vaults: Array = []
+var vault_nodes: Array = []
 var portal_node: Node3D
 var king_t := 4.0
 var fireworks := 0.0
@@ -735,7 +757,7 @@ func _ready() -> void:
 	touch_mode = DisplayServer.is_touchscreen_available()
 	solid.resize(256)
 	opaque.resize(256)
-	for id in range(1, 31):
+	for id in range(1, 35):
 		solid[id] = 0 if id == WATER else 1
 		opaque[id] = 0 if id == WATER or id == GLASS else 1
 	for f in 6:
@@ -777,7 +799,7 @@ func _build_atlas() -> void:
 	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 	var r := RandomNumberGenerator.new()
 	r.seed = 7
-	for id in range(1, 31):
+	for id in range(1, 35):
 		for face in 3:
 			var tile := id * 3 + face
 			var ox := (tile % 16) * 16
@@ -862,6 +884,23 @@ func _pixel(id: int, face: int, px: int, py: int, r: RandomNumberGenerator) -> C
 		RAINBOW:
 			var k := (py if face == 1 else px) * 6 / 16
 			return COLORS[RAINBOW_IDS[k]]
+		ORE_GOLD, ORE_GEM:
+			var spot := Vector2(px % 8 - 3.5, py % 8 - 3.5).length() < 1.7 and (px / 8 + py / 8) % 2 == 0
+			if spot or r.randf() < 0.04:
+				return base.lerp(Color.WHITE, 0.25 if (px + py) % 2 == 0 else 0.0)
+			return _vary(COLORS[STONE], n * 0.07)
+		ANCIENT:
+			if py % 8 == 7 or (px + ((py / 8) % 2) * 8) % 16 == 15:
+				return _vary(base, -0.45)
+			if (px % 8 == 3 and py % 8 >= 2 and py % 8 <= 4) or (py % 8 == 3 and px % 8 >= 2 and px % 8 <= 5):
+				return Color(0.45, 0.8, 0.75)
+			return _vary(base, n * 0.08)
+		CHEST:
+			if face == 1 and px >= 6 and px <= 9 and py >= 5 and py <= 9:
+				return Color(0.2, 0.15, 0.1) if px >= 7 and px <= 8 and py >= 6 and py <= 8 else Color(1.0, 0.85, 0.2)
+			if px == 0 or px == 15 or py == 0 or py == 15 or py == 5 or px == 3 or px == 12:
+				return Color(1.0, 0.8, 0.2) if (px == 3 or px == 12 or py == 5) and not (px == 0 or px == 15 or py == 0 or py == 15) else _vary(base, -0.45)
+			return _vary(base, n * 0.06 - (0.15 if py % 4 == 3 else 0.0))
 		MAGMA:
 			if r.randf() < 0.3:
 				return Color(1.0, 0.75, 0.2)
@@ -962,7 +1001,7 @@ func _build_scene() -> void:
 		var c := MeshInstance3D.new()
 		c.mesh = bm
 		c.material_override = cloud_mat
-		c.position = Vector3(rng.randf_range(-120, 220), rng.randf_range(62, 74), rng.randf_range(-120, 220))
+		c.position = Vector3(rng.randf_range(-120, 220), rng.randf_range(72, 84), rng.randf_range(-120, 220))
 		add_child(c)
 		clouds.append(c)
 
@@ -1152,6 +1191,7 @@ func _generate() -> void:
 					var li := ((h + th + dy) * SZ + z + lz) * SX + x + lx
 					if blocks[li] == AIR:
 						blocks[li] = SNOW if theme == 2 and dy == 1 else LEAVES
+	_place_underground(hs)
 	_scan_colmax()
 	_place_goals()
 	# Start on dry land, as near the middle as possible.
@@ -1191,9 +1231,16 @@ func _mesh_chunk(ci: int) -> void:
 	for z in range(cz * CH, cz * CH + CH):
 		for x in range(cx * CH, cx * CH + CH):
 			var top := colmax[z * SX + x]
+			var inner := x > 0 and z > 0 and x < SX - 1 and z < SZ - 1
 			for y in top + 1:
-				var id := blocks[(y * SZ + z) * SX + x]
+				var bi := (y * SZ + z) * SX + x
+				var id := blocks[bi]
 				if id == AIR:
+					continue
+				# Buried on every side: nothing to draw. Read straight from the array, as most blocks end here.
+				if inner and y > 0 and y < SY - 1 and opaque[blocks[bi + 1]] == 1 and opaque[blocks[bi - 1]] == 1 \
+						and opaque[blocks[bi + SX]] == 1 and opaque[blocks[bi - SX]] == 1 \
+						and opaque[blocks[bi + SX * SZ]] == 1 and opaque[blocks[bi - SX * SZ]] == 1:
 					continue
 				for f in 6:
 					var dv: Vector3i = DIRS[f]
@@ -1428,7 +1475,7 @@ func _update_hand(dt: float) -> void:
 		hand_item = it
 		_fill_item(hand, it)
 		_fill_item(body_hand, it)
-	hand.visible = riding == null and not third
+	hand.visible = riding == null and (not third or cam_back < 0.9)
 	hand_kick = maxf(hand_kick - dt * 5.0, 0.0)
 	hand.position = Vector3(0.4, -0.3 + hand_kick * 0.06, -0.75 + hand_kick * 0.08)
 	hand.rotation = Vector3(0.12 + hand_kick * 0.5, 0.12, 0.0)
@@ -1533,7 +1580,8 @@ func _build_body() -> void:
 
 
 func _update_body(dt: float) -> void:
-	body.visible = third or riding != null
+	# In a tight spot the camera is inside the figure, so the view is from the eyes instead.
+	body.visible = (third and cam_back >= 0.9) or riding != null
 	if not body.visible:
 		return
 	var moving := Vector2(vel.x, vel.z).length()
@@ -1773,6 +1821,22 @@ func _act(o: Vector3, d: Vector3, dig: bool) -> void:
 		var id := _blk(b.x, b.y, b.z)
 		if b.y == 0:
 			_say("זו הרצפה של העולם, אי אפשר לשבור אותה")
+			return
+		if id == ANCIENT:
+			_say("אבן עתיקה – אי אפשר לשבור. צריך למצוא את הדרך!")
+			_play("tick")
+			return
+		if id == CHEST:
+			_say("מתקרבים לתיבה כדי לפתוח אותה")
+			return
+		if id == ORE_GOLD or id == ORE_GEM:
+			# Not remembered for undo, so that an ore pays only once.
+			_setb(b.x, b.y, b.z, AIR, false)
+			_gain(4 if id == ORE_GOLD else 10)
+			_say("עפרת זהב! +4 מטבעות" if id == ORE_GOLD else "יהלום! +10 מטבעות")
+			_stat("dug")
+			_burst(Vector3(b) + Vector3.ONE * 0.5, COLORS[id], 12)
+			_play("break")
 			return
 		_setb(b.x, b.y, b.z, AIR)
 		_commit()
@@ -2031,7 +2095,7 @@ func _explode(c: Vector3, rad: float) -> void:
 				if dx * dx + dy * dy + dz * dz > rad * rad:
 					continue
 				var id := _blk(cx + dx, cy + dy, cz + dz)
-				if id == AIR or id == WATER or not _inside(cx + dx, cy + dy, cz + dz):
+				if id == AIR or id == WATER or id == ANCIENT or id == CHEST or not _inside(cx + dx, cy + dy, cz + dz):
 					continue
 				if id == BOOM:
 					_light_fuse(Vector3i(cx + dx, cy + dy, cz + dz), rng.randf_range(0.25, 0.6))
@@ -2603,6 +2667,110 @@ func _mission() -> Array:
 
 
 ## Where the arrow points: the open gate, or else the nearest star not yet found.
+func _vaults_got() -> int:
+	var n := 0
+	for v: Dictionary in vaults:
+		if v["got"]:
+			n += 1
+	return n
+
+
+## The X of the nearest treasure not yet taken.
+func _treasure_pos() -> Vector3:
+	var best := Vector3.INF
+	for v: Dictionary in vaults:
+		var mark: Vector3 = v["mark"]
+		if not v["got"] and (best == Vector3.INF or pos.distance_to(mark) < pos.distance_to(best)):
+			best = mark
+	return best
+
+
+## Ore in the rock, and three buried mazes of ancient stone, each with a chest at its far end
+## and a red X on the ground above its way in.
+func _place_underground(hs: PackedInt32Array) -> void:
+	for i in 3200:
+		var x := rng.randi_range(2, SX - 4)
+		var z := rng.randi_range(2, SZ - 3)
+		var h := hs[z * SX + x]
+		if h < 9:
+			continue
+		var y := rng.randi_range(2, h - 5)
+		var id := ORE_GEM if y < 10 and rng.randf() < 0.4 else ORE_GOLD
+		for spot: Vector3i in [Vector3i(x, y, z), Vector3i(x, y + 1, z), Vector3i(x + 1, y, z)]:
+			var oi := (spot.y * SZ + spot.z) * SX + spot.x
+			if blocks[oi] == STONE and rng.randf() < 0.75:
+				blocks[oi] = id
+	vaults.clear()
+	const W := 7
+	const SPAN := 22
+	for k in 3:
+		var ox := 8
+		var oz := 8
+		for attempt in 120:
+			var a := k * TAU / 3.0 + 0.6 + rng.randf_range(-0.5, 0.5)
+			var dist := rng.randf_range(26.0, 70.0)
+			ox = clampi(SX / 2 + roundi(cos(a) * dist) - SPAN / 2, 5, SX - SPAN - 5)
+			oz = clampi(SZ / 2 + roundi(sin(a) * dist) - SPAN / 2, 5, SZ - SPAN - 5)
+			if hs[(oz + 1) * SX + ox + 1] > SEA + 1:
+				break
+		for y in range(1, 7):
+			for z in range(oz, oz + SPAN):
+				for x in range(ox, ox + SPAN):
+					blocks[(y * SZ + z) * SX + x] = ANCIENT
+		# The maze: a random walk that visits every cell once, opening the wall behind it.
+		var seen := PackedByteArray()
+		seen.resize(W * W)
+		var far := PackedInt32Array()
+		far.resize(W * W)
+		var stack: Array[int] = [0]
+		seen[0] = 1
+		while not stack.is_empty():
+			var c: int = stack.back()
+			var cx := c % W
+			var cz := c / W
+			var opts: Array[Vector2i] = []
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx := cx + step.x
+				var nz := cz + step.y
+				if nx >= 0 and nz >= 0 and nx < W and nz < W and seen[nz * W + nx] == 0:
+					opts.append(Vector2i(nx, nz))
+			if opts.is_empty():
+				stack.pop_back()
+				continue
+			var to: Vector2i = opts[rng.randi() % opts.size()]
+			seen[to.y * W + to.x] = 1
+			far[to.y * W + to.x] = far[c] + 1
+			stack.append(to.y * W + to.x)
+			for y in range(3, 6):
+				for z in range(oz + 1 + mini(cz, to.y) * 3, oz + 3 + maxi(cz, to.y) * 3):
+					for x in range(ox + 1 + mini(cx, to.x) * 3, ox + 3 + maxi(cx, to.x) * 3):
+						blocks[(y * SZ + z) * SX + x] = AIR
+		var end := 0
+		var deep: Array = []
+		for c in W * W:
+			if far[c] > far[end]:
+				end = c
+		for c in W * W:
+			if far[c] > far[end] / 2 and c != end and deep.size() < 3 and rng.randf() < 0.2:
+				deep.append(Vector3(ox + 2.0 + (c % W) * 3, 3.2, oz + 2.0 + (c / W) * 3))
+		var chest := Vector3i(ox + 1 + (end % W) * 3, 3, oz + 1 + (end / W) * 3)
+		blocks[(chest.y * SZ + chest.z) * SX + chest.x] = CHEST
+		# The way in: plain rock in the roof over the first cell, and a red X on the ground above.
+		var top := hs[(oz + 1) * SX + ox + 1]
+		for z in [oz + 1, oz + 2]:
+			for x in [ox + 1, ox + 2]:
+				blocks[(6 * SZ + z) * SX + x] = STONE
+		for o in range(-2, 3):
+			for flip: int in [1, -1]:
+				var mx := ox + 1 + o
+				var mz := oz + 1 + o * flip
+				blocks[(hs[mz * SX + mx] * SZ + mz) * SX + mx] = RED
+		vaults.append({
+			"chest": Vector3(chest) + Vector3.ONE * 0.5, "mark": Vector3(ox + 1.5, top + 1.0, oz + 1.5),
+			"got": false, "woke": false, "guards": deep, "ox": ox, "oz": oz,
+		})
+
+
 func _goal_pos() -> Vector3:
 	if portal_pos != Vector3.INF:
 		return portal_pos
@@ -2663,11 +2831,15 @@ func _pick_box(size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
 
 
 func _build_pickups() -> void:
-	for n: Node in coin_nodes + star_nodes:
+	for n: Node in coin_nodes + star_nodes + vault_nodes:
 		if n != null:
 			n.queue_free()
 	coin_nodes.clear()
 	star_nodes.clear()
+	vault_nodes.clear()
+	for v: Dictionary in vaults:
+		var mark: Vector3 = v["mark"]
+		vault_nodes.append(null if v["got"] else _pick_box(Vector3(0.45, 44.0, 0.45), mark + Vector3(0, 22, 0), Color(1.0, 0.3, 0.25, 0.35)))
 	for c: Vector3 in coin_pos:
 		coin_nodes.append(_pick_box(Vector3(0.55, 0.55, 0.12), c, Color(1.0, 0.85, 0.2)))
 	for i in star_pos.size():
@@ -2764,6 +2936,52 @@ func _update_goals(dt: float) -> void:
 				king_t = 4.0
 				toast = "כל הכוכבים אצלכם. מלך המפלצות בדרך!"
 				toast_t = 5.0
+			save_t = 1.0
+	for vi in vaults.size():
+		var v: Dictionary = vaults[vi]
+		if v["got"]:
+			continue
+		var inside: bool = pos.y < 7.0 and pos.x > v["ox"] and pos.x < v["ox"] + 22 and pos.z > v["oz"] and pos.z < v["oz"] + 22
+		if inside and not v["woke"]:
+			v["woke"] = true
+			_announce("מבוך האוצר!")
+			toast = "הקירות העתיקים לא נשברים. מצאו את הדרך לתיבה!"
+			toast_t = 5.0
+			_play("wave")
+			if mobs_on:
+				for gp: Vector3 in v["guards"]:
+					_spawn_mob(0 if rng.randf() < 0.6 else 1, gp)
+		var chest: Vector3 = v["chest"]
+		if (chest - pos - Vector3(0, 0.6, 0)).length() < 1.45:
+			v["got"] = true
+			_setb(floori(chest.x), floori(chest.y), floori(chest.z), AIR, false)
+			if vault_nodes[vi] != null:
+				vault_nodes[vi].queue_free()
+				vault_nodes[vi] = null
+			_stat("treasure")
+			var prize := 60 * world_no
+			_gain(prize)
+			_burst(chest, Color(1.0, 0.85, 0.2), 40)
+			_play("win")
+			fireworks = 3.0
+			hp = MAX_HP
+			# With luck the chest also holds something from the shop.
+			var gifts: Array = []
+			for it: int in PRICES:
+				if not owned.has(it):
+					gifts.append(it)
+			if gifts.is_empty():
+				_announce("אוצר!  +%d מטבעות" % prize)
+			else:
+				var gift: int = gifts[rng.randi() % gifts.size()]
+				owned[gift] = true
+				_announce("אוצר!  +%d מטבעות" % prize)
+				toast = "בתיבה היה גם: %s" % SHORT.get(gift, NAMES[gift])
+				toast_t = 6.0
+			# Back up to the X on the ground.
+			riding = null
+			pos = v["mark"]
+			vel = Vector3.ZERO
 			save_t = 1.0
 	if portal_node != null:
 		portal_node.rotation.y += dt * 0.6
@@ -3053,7 +3271,7 @@ func _input(e: InputEvent) -> void:
 			if not hit.is_empty():
 				var b: Vector3i = hit[0]
 				var id := _blk(b.x, b.y, b.z)
-				if id != BEDROCK and _own(id):
+				if id != BEDROCK and id <= CACTUS and _own(id):
 					hotbar[sel] = id
 					_say(NAMES[id])
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -3160,7 +3378,7 @@ func _save() -> void:
 		"mobs_on": mobs_on, "kills": kills, "flying": flying, "third": third,
 		"world_no": world_no, "coins": coins, "owned": owned.keys(), "stats": stats, "mission": mission,
 		"star_pos": star_pos, "star_got": star_got, "star_guard": star_guard, "coin_pos": coin_pos,
-		"portal": portal_pos,
+		"portal": portal_pos, "vaults": vaults,
 	})
 	f.close()
 
@@ -3175,16 +3393,8 @@ func _load() -> bool:
 	f.close()
 	if typeof(d) != TYPE_DICTIONARY or int(d.get("v", 0)) != 1:
 		return false
-	var raw: PackedByteArray = d["blocks"]
-	var data := raw.decompress(SX * SZ * SY, FileAccess.COMPRESSION_ZSTD)
-	if data.size() != SX * SZ * SY:
-		return false
-	blocks = data
-	_scan_colmax()
-	pos = d["pos"]
-	spawn = d["spawn"]
-	yaw = d["yaw"]
-	pitch = d["pitch"]
+	# What the player has earned is read first: a world saved at another size is replaced,
+	# and nothing else is lost with it.
 	var hb: Array = d["hotbar"]
 	for i in mini(hb.size(), 9):
 		if NAMES.has(int(hb[i])):
@@ -3195,7 +3405,6 @@ func _load() -> bool:
 	night = d["night"]
 	mobs_on = d["mobs_on"]
 	kills = int(d["kills"])
-	flying = d["flying"]
 	third = d.get("third", true)
 	world_no = int(d.get("world_no", 1))
 	coins = int(d.get("coins", 0))
@@ -3203,17 +3412,27 @@ func _load() -> bool:
 		owned[k] = true
 	stats = d.get("stats", {})
 	mission = int(d.get("mission", 0))
-	portal_pos = d.get("portal", Vector3.INF)
-	if d.has("star_pos"):
-		star_pos = d["star_pos"]
-		star_got = d["star_got"]
-		star_guard = d["star_guard"]
-		coin_pos = d["coin_pos"]
-	else:
-		_place_goals()
 	for i in 9:
 		if not _own(hotbar[i]):
 			hotbar[i] = START_BAR[i]
+	_apply_time()
+	var raw: PackedByteArray = d["blocks"]
+	var data := raw.decompress(SX * SZ * SY, FileAccess.COMPRESSION_ZSTD)
+	if data.size() != SX * SZ * SY or not d.has("vaults"):
+		return false
+	blocks = data
+	_scan_colmax()
+	pos = d["pos"]
+	spawn = d["spawn"]
+	yaw = d["yaw"]
+	pitch = d["pitch"]
+	flying = d["flying"]
+	portal_pos = d.get("portal", Vector3.INF)
+	star_pos = d["star_pos"]
+	star_got = d["star_got"]
+	star_guard = d["star_guard"]
+	coin_pos = d["coin_pos"]
+	vaults = d["vaults"]
 	_apply_time()
 	return true
 
