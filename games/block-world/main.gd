@@ -20,6 +20,7 @@ const PH := 1.7
 const EYE := 1.5
 const REACH := 8.0
 const MAX_HP := 10
+const DAY_LEN := 300.0
 const SAVE_PATH := "user://block-world.dat"
 const T := 1.0 / 16.0
 
@@ -82,6 +83,7 @@ const V_CAR := 300
 const V_PLANE := 301
 const V_BOAT := 302
 const V_DRAGON := 303
+const V_HORSE := 304
 
 const NAMES := {
 	GRASS: "דשא", DIRT: "אדמה", STONE: "אבן", SAND: "חול", LOG: "גזע", LEAVES: "עלים",
@@ -99,12 +101,12 @@ const NAMES := {
 	W_HAMMER: "פטיש ענק – מעיף את כל מי שקרוב", W_FREEZE: "קרן קרח – מקפיאה אויבים",
 	W_ROCKET: "משגר טילים – מתפוצץ בלי לשבור קוביות", W_BOLT: "מטה ברק – ברק שקופץ בין אויבים",
 	W_HOOK: "וו טיפוס – יורים על קיר ועפים אליו", W_PAINT: "רובה צבע – צובע קוביות ומפלצות",
-	V_DRAGON: "דרקון – עפים עליו ויורקים אש",
+	V_DRAGON: "דרקון – עפים עליו ויורקים אש", V_HORSE: "סוס – דוהר מהר וקופץ מעל מכשולים",
 	V_CAR: "מכונית – נוסעים ודורסים מפלצות", V_PLANE: "מטוס – טסים בשמיים", V_BOAT: "סירה – שטים על המים",
 }
 const SHORT := {
 	ST_HOUSE: "בית", ST_TOWER: "מגדל", ST_TREE: "עץ ענק", ST_RAINBOW: "קשת בענן",
-	ST_PYRAMID: "פירמידה", W_HOOK: "וו טיפוס", W_PAINT: "רובה צבע", V_DRAGON: "דרקון", CANNON: "תותח", FIREWORK: "זיקוק", PET: "כלב רובוט", V_CAR: "מכונית", V_PLANE: "מטוס", V_BOAT: "סירה", W_PICK: "מכוש", W_HAMMER: "פטיש ענק", W_FREEZE: "קרן קרח", W_ROCKET: "טילים", W_BOLT: "מטה ברק", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
+	ST_PYRAMID: "פירמידה", W_HOOK: "וו טיפוס", W_PAINT: "רובה צבע", V_DRAGON: "דרקון", V_HORSE: "סוס", CANNON: "תותח", FIREWORK: "זיקוק", PET: "כלב רובוט", V_CAR: "מכונית", V_PLANE: "מטוס", V_BOAT: "סירה", W_PICK: "מכוש", W_HAMMER: "פטיש ענק", W_FREEZE: "קרן קרח", W_ROCKET: "טילים", W_BOLT: "מטה ברק", BOOM: "נפץ", SBRICK: "חומה", TRAMP: "טרמפולינה", W_BLASTER: "רובה",
 }
 const COLORS := {
 	GRASS: Color(0.36, 0.72, 0.25), DIRT: Color(0.55, 0.38, 0.22), STONE: Color(0.55, 0.56, 0.6),
@@ -123,7 +125,7 @@ const COLORS := {
 const RAINBOW_IDS := [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE]
 const PALETTE := [
 	W_PICK, W_SWORD, W_BLASTER, W_BOMB, W_HAMMER, W_FREEZE, W_ROCKET, W_BOLT, W_HOOK, W_PAINT, BOOM, TRAMP,
-	V_CAR, V_PLANE, V_BOAT, V_DRAGON, LAMP, ST_HOUSE, ST_TOWER, ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND,
+	V_CAR, V_PLANE, V_BOAT, V_DRAGON, V_HORSE, LAMP, ST_HOUSE, ST_TOWER, ST_TREE, ST_RAINBOW, ST_PYRAMID, GRASS, DIRT, STONE, SAND,
 	LOG, LEAVES, PLANKS, BRICK, SBRICK, GLASS, WATER, SNOW, GOLD, GEM,
 	RAINBOW, BLACK, MAGMA, ICE, CACTUS, CANNON, FIREWORK, PET,
 	RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK,
@@ -131,7 +133,7 @@ const PALETTE := [
 const PAL_COLS := 11
 const PRICES := {
 	W_BLASTER: 30, W_BOMB: 40, W_HAMMER: 60, W_FREEZE: 80, W_ROCKET: 120, W_BOLT: 150,
-	V_CAR: 40, V_BOAT: 40, V_PLANE: 120, V_DRAGON: 200, W_HOOK: 70, W_PAINT: 35,
+	V_CAR: 40, V_BOAT: 40, V_PLANE: 120, V_DRAGON: 200, V_HORSE: 60, W_HOOK: 70, W_PAINT: 35,
 	ST_TREE: 20, ST_HOUSE: 30, ST_RAINBOW: 40, ST_TOWER: 50, ST_PYRAMID: 60,
 	CANNON: 50, FIREWORK: 15, PET: 80,
 	BOOM: 25, TRAMP: 20, LAMP: 15, RAINBOW: 20, GOLD: 30, GEM: 40, MAGMA: 30, ICE: 20, CACTUS: 20,
@@ -413,6 +415,13 @@ class Hud:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.05, 0), c + Vector2(u * 0.12, 0), c + Vector2(-u * 0.12, u * 0.38), c + Vector2(-u * 0.24, u * 0.38)]), Color(0.2, 0.45, 0.95))
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.05, 0), c + Vector2(u * 0.12, 0), c + Vector2(-u * 0.12, -u * 0.38), c + Vector2(-u * 0.24, -u * 0.38)]), Color(0.2, 0.45, 0.95))
 				draw_rect(Rect2(c + Vector2(-u * 0.42, -u * 0.2), Vector2(u * 0.08, u * 0.4)), Color(0.9, 0.2, 0.2))
+			elif it == V_HORSE:
+				draw_rect(Rect2(c + Vector2(-u * 0.3, -u * 0.08), Vector2(u * 0.5, u * 0.24)), Color(0.6, 0.38, 0.2))
+				draw_rect(Rect2(c + Vector2(u * 0.12, -u * 0.34), Vector2(u * 0.16, u * 0.32)), Color(0.6, 0.38, 0.2))
+				draw_rect(Rect2(c + Vector2(u * 0.16, -u * 0.38), Vector2(u * 0.26, u * 0.16)), Color(0.6, 0.38, 0.2))
+				draw_rect(Rect2(c + Vector2(u * 0.06, -u * 0.36), Vector2(u * 0.07, u * 0.3)), Color(0.25, 0.15, 0.08))
+				for hx in [-0.26, 0.12]:
+					draw_rect(Rect2(c + Vector2(u * hx, u * 0.16), Vector2(u * 0.08, u * 0.24)), Color(0.45, 0.28, 0.14))
 			elif it == V_DRAGON:
 				draw_rect(Rect2(c + Vector2(-u * 0.3, -u * 0.02), Vector2(u * 0.5, u * 0.26)), Color(0.25, 0.7, 0.3))
 				draw_rect(Rect2(c + Vector2(u * 0.14, -u * 0.26), Vector2(u * 0.26, u * 0.26)), Color(0.25, 0.7, 0.3))
@@ -495,6 +504,49 @@ class Hud:
 			pts.append(c + Vector2.from_angle(-PI * 0.5 + i * PI / 5.0) * (r if i % 2 == 0 else r * 0.45))
 		draw_colored_polygon(pts, col)
 
+	func radar_c() -> Vector2:
+		return Vector2(size.x - 78.0, 200.0) if g.touch_mode else Vector2(size.x - 92.0, 96.0)
+
+	## A round map of what is near, turned so that ahead is up.
+	func radar() -> void:
+		if g.menu or g.palette_open:
+			return
+		var c := radar_c()
+		var rad := 56.0 if g.touch_mode else 74.0
+		draw_circle(c, rad + 4.0, Color(0.05, 0.07, 0.16, 0.62))
+		draw_arc(c, rad + 4.0, 0, TAU, 40, Color(1, 1, 1, 0.35), 2.0, true)
+		draw_arc(c, rad * 0.5, 0, TAU, 32, Color(1, 1, 1, 0.12), 1.0, true)
+		var f := Vector2(-sin(g.yaw), -cos(g.yaw))
+		var marks: Array = []
+		for i in g.star_pos.size():
+			if not g.star_got[i]:
+				marks.append([g.star_pos[i], Color(1.0, 0.85, 0.2), 1])
+		for v: Dictionary in g.vaults:
+			if not v["got"]:
+				marks.append([v["mark"], Color(1.0, 0.35, 0.3), 2])
+		if g.portal_pos != Vector3.INF:
+			marks.append([g.portal_pos, Color(0.8, 0.5, 1.0), 1])
+		for veh in g.vehicles:
+			if veh != g.riding:
+				marks.append([veh.pos, Color(0.4, 0.9, 1.0), 0])
+		for m in g.mobs:
+			marks.append([m.pos, Color(1.0, 0.85, 0.2) if m.kind == 10 else Color(1.0, 0.25, 0.25), 0])
+		for mk: Array in marks:
+			var to: Vector3 = mk[0] - g.pos
+			var p := Vector2(to.x * -f.y + to.z * f.x, -(to.x * f.x + to.z * f.y)) * (rad / 64.0)
+			var far := p.length() > rad
+			if far:
+				p = p.normalized() * rad
+			var at := c + p
+			if mk[2] == 1:
+				star(at, 9.0 if not far else 6.0, mk[1])
+			elif mk[2] == 2:
+				draw_line(at + Vector2(-5, -5), at + Vector2(5, 5), mk[1], 3.0)
+				draw_line(at + Vector2(-5, 5), at + Vector2(5, -5), mk[1], 3.0)
+			else:
+				draw_circle(at, 4.5 if not far else 3.0, mk[1])
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -9), c + Vector2(7, 7), c + Vector2(0, 3), c + Vector2(-7, 7)]), Color.WHITE)
+
 	func heart(c: Vector2, r: float, col: Color) -> void:
 		draw_circle(c + Vector2(-r * 0.5, -r * 0.3), r * 0.55, col)
 		draw_circle(c + Vector2(r * 0.5, -r * 0.3), r * 0.55, col)
@@ -523,9 +575,14 @@ class Hud:
 		# Hearts, world, coins, stars, the way to the next goal, and the mission.
 		draw_style_box(sb_info, Rect2(8.0, 12.0, 380.0, 152.0))
 		if g.mobs_on:
-			for i in MAX_HP:
-				heart(Vector2(34 + i * 30, 36), 12, Color(0.95, 0.15, 0.2) if i < g.hp else Color(0, 0, 0, 0.45))
-		txtl(22, 72, "עולם %d: %s  ·  גל %d" % [g.world_no, WORLD_NAMES[(g.world_no - 1) % 4], g.wave], 22, Color.WHITE)
+			var hstep := minf(30.0, 340.0 / g.max_hp)
+			for i in g.max_hp:
+				heart(Vector2(34 + i * hstep, 31), minf(12.0, hstep * 0.42), Color(0.95, 0.15, 0.2) if i < g.hp else Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(24, 54, 250, 6), Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(24, 54, 250.0 * g.xp / (g.level * 6), 6), Color(0.5, 0.9, 1.0))
+		txtl(284, 58, "רמה %d" % g.level, 17, Color(0.6, 0.95, 1.0))
+		txtl(22, 78, "עולם %d: %s  ·  גל %d%s" % [g.world_no, WORLD_NAMES[(g.world_no - 1) % 4], g.wave, "  ·  לילה" if g.night else ""], 21, Color.WHITE)
+		radar()
 		draw_circle(Vector2(36, 108), 13, Color(0.75, 0.5, 0.05))
 		draw_circle(Vector2(36, 108), 10, Color(1.0, 0.85, 0.2))
 		var cw := txtl(58, 108, str(g.coins), 26, Color(1.0, 0.9, 0.4))
@@ -858,6 +915,11 @@ var shots: Array[Shot] = []
 var beams: Array = []
 var seen_kinds := {}
 var hp := MAX_HP
+var max_hp := MAX_HP
+var level := 1
+var xp := 0
+var day_t := 0.0
+var dusk := 0.0
 var invuln := 0.0
 var hurt_flash := 0.0
 var regen := 0.0
@@ -1202,25 +1264,61 @@ func _build_scene() -> void:
 
 
 func _apply_time() -> void:
-	var tint := Color(0.34, 0.4, 0.62) if night else Color.WHITE
+	# dusk runs from 0 (day) to 1 (night), so that evening and morning fade in.
+	var theme := (world_no - 1) % 4
+	var tint := Color.WHITE.lerp(Color(0.34, 0.4, 0.62), dusk)
 	block_mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	water_mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
-	var glow := Color(0.85, 0.9, 1.0) if night else (Color(1.0, 0.6, 0.3) if (world_no - 1) % 4 == 3 else Color(1.0, 0.95, 0.7))
+	var day_glow := Color(1.0, 0.6, 0.3) if theme == 3 else Color(1.0, 0.95, 0.7)
+	var glow := day_glow.lerp(Color(0.85, 0.9, 1.0), dusk)
 	sun_mat.albedo_color = glow
 	halo_mat.albedo_color = Color(glow.r, glow.g, glow.b, 0.22)
-	sun.scale = Vector3.ONE * (0.7 if night else 1.0)
+	sun.scale = Vector3.ONE * lerpf(1.0, 0.7, dusk)
 	cloud_mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.9)
 	sea_mats[0].albedo_color = Color(0.1 * tint.r, 0.25 * tint.g, 0.55 * tint.b)
-	if night:
-		sky_mat.sky_top_color = Color(0.01, 0.02, 0.08)
-		sky_mat.sky_horizon_color = Color(0.08, 0.1, 0.25)
-	else:
-		var theme := (world_no - 1) % 4
-		sky_mat.sky_top_color = [Color(0.22, 0.5, 0.95), Color(0.25, 0.55, 0.95), Color(0.45, 0.65, 0.95), Color(0.3, 0.12, 0.14)][theme]
-		sky_mat.sky_horizon_color = [Color(0.68, 0.85, 1.0), Color(1.0, 0.88, 0.65), Color(0.9, 0.95, 1.0), Color(0.95, 0.5, 0.25)][theme]
+	var top: Color = [Color(0.22, 0.5, 0.95), Color(0.25, 0.55, 0.95), Color(0.45, 0.65, 0.95), Color(0.3, 0.12, 0.14)][theme]
+	var low: Color = [Color(0.68, 0.85, 1.0), Color(1.0, 0.88, 0.65), Color(0.9, 0.95, 1.0), Color(0.95, 0.5, 0.25)][theme]
+	sky_mat.sky_top_color = top.lerp(Color(0.01, 0.02, 0.08), dusk)
+	sky_mat.sky_horizon_color = low.lerp(Color(0.08, 0.1, 0.25), dusk)
 	scene_env.fog_light_color = sky_mat.sky_horizon_color
 	sky_mat.ground_bottom_color = sky_mat.sky_horizon_color
 	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
+
+
+## The day turns by itself: about three minutes of light, then under two of night,
+## when monsters are tougher and pay double.
+func _update_day(dt: float) -> void:
+	day_t = fmod(day_t + dt / DAY_LEN, 1.0)
+	var now_night := day_t >= 0.65
+	if now_night != night:
+		night = now_night
+		if night:
+			_announce("הלילה יורד!")
+			toast = "בלילה המפלצות חזקות יותר, והמטבעות מהן כפולים"
+		else:
+			_announce("בוקר טוב!")
+			toast = "השמש זרחה. המפלצות חוזרות לכוח רגיל"
+		toast_t = 5.0
+	var want := 1.0 if night else 0.0
+	if dusk != want:
+		dusk = move_toward(dusk, want, dt / 4.0)
+		_apply_time()
+
+
+## Experience: every few of these is a level, and a level is one more heart and harder hits.
+func _earn(n: int) -> void:
+	xp += n
+	while xp >= level * 6:
+		xp -= level * 6
+		level += 1
+		max_hp = mini(MAX_HP + level - 1, 16)
+		hp = max_hp
+		fireworks = 2.0
+		_announce("עליתם לרמה %d!" % level)
+		toast = "עוד לב אחד, ומכות חזקות יותר" if level <= 7 else "מכות חזקות יותר"
+		toast_t = 5.0
+		_play("win")
+		save_t = 1.0
 
 
 # ------------------------------------------------------------------- world ----
@@ -1805,7 +1903,7 @@ func _update_body(dt: float) -> void:
 	var moving := Vector2(vel.x, vel.z).length()
 	var sit := riding != null
 	if sit:
-		body.position = riding.pos + Vector3(0, [0.75, 0.75, 0.2, 1.3][riding.kind], 0.0)
+		body.position = riding.pos + Vector3(0, [0.75, 0.75, 0.2, 1.3, 1.35][riding.kind], 0.0)
 		body.rotation.y = riding.yaw
 	else:
 		body.position = pos
@@ -1885,6 +1983,25 @@ func _spawn_vehicle(kind: int, at: Vector3) -> void:
 				_vpart(v, Vector3(0.22, 0.5, 0.22), Vector3(sx * 0.4, 0.25, fz), scale)
 		for k in 4:
 			_vpart(v, Vector3(0.12, 0.25, 0.25), Vector3(0, 1.4, -0.9 + k * 0.6), Color(0.9, 0.3, 0.2))
+	elif kind == 4:
+		var coat := Color(0.6, 0.38, 0.2)
+		var mane := Color(0.25, 0.15, 0.08)
+		_vpart(v, Vector3(0.7, 0.7, 1.7), Vector3(0, 1.15, 0), coat)
+		_vpart(v, Vector3(0.4, 0.8, 0.45), Vector3(0, 1.7, -0.85), coat)
+		_vpart(v, Vector3(0.42, 0.42, 0.8), Vector3(0, 2.05, -1.25), coat)
+		_vpart(v, Vector3(0.12, 0.8, 0.5), Vector3(0, 1.85, -0.62), mane)
+		_vpart(v, Vector3(0.14, 0.7, 0.14), Vector3(0, 1.0, 0.92), mane)
+		_vpart(v, Vector3(0.72, 0.12, 0.6), Vector3(0, 1.52, 0.05), Color(0.8, 0.2, 0.2))
+		for sx in [-1.0, 1.0]:
+			_vpart(v, Vector3(0.08, 0.16, 0.08), Vector3(sx * 0.14, 2.3, -1.0), coat)
+			_vpart(v, Vector3(0.06, 0.07, 0.02), Vector3(sx * 0.215, 2.1, -1.4), Color(0.05, 0.05, 0.1))
+			for fz in [-0.6, 0.6]:
+				var hip := Node3D.new()
+				hip.position = Vector3(sx * 0.24, 0.85, fz)
+				v.node.add_child(hip)
+				var leg := _vpart(v, Vector3(0.2, 0.85, 0.2), Vector3(0, -0.42, 0), coat)
+				leg.reparent(hip, false)
+				v.spin.append(hip)
 	else:
 		_vpart(v, Vector3(1.5, 0.45, 3.0), Vector3(0, 0.25, 0), Color(0.6, 0.38, 0.2))
 		_vpart(v, Vector3(1.1, 0.1, 2.4), Vector3(0, 0.5, 0), Color(0.8, 0.6, 0.35))
@@ -1914,6 +2031,8 @@ func _toggle_ride() -> void:
 		_say("ג'ויסטיק – נוסעים ופונים" if touch_mode else "W/S – נוסעים  ·  A/D – פונים")
 		if riding.kind == 1:
 			_say("קפיצה – עולים  ·  החץ למטה – יורדים" if touch_mode else "רווח – עולים  ·  Shift – יורדים")
+		elif riding.kind == 4:
+			_say("החץ למעלה – הסוס קופץ" if touch_mode else "רווח – הסוס קופץ")
 		elif riding.kind == 3:
 			flying_hint = true
 			_say("קפיצה – עולים  ·  הכפתור הגדול – יורקים אש" if touch_mode else "רווח – עולים  ·  Shift – יורדים  ·  קליק – יורקים אש")
@@ -1934,7 +2053,10 @@ func _update_vehicles(dt: float, active: bool) -> void:
 		v.node.position = v.pos
 		v.node.rotation.y = v.yaw
 		for w in v.spin:
-			if v.kind == 3:
+			if v.kind == 4:
+				var stride := clampf(absf(v.speed) / 6.0, 0.0, 1.0)
+				w.rotation.x = sin(Time.get_ticks_msec() * 0.016 + (0.0 if w.position.x * w.position.z > 0.0 else PI)) * 0.7 * stride
+			elif v.kind == 3:
 				w.rotation.z = sin(Time.get_ticks_msec() * 0.009) * 0.55 * signf(w.position.x)
 			elif v.kind == 1:
 				w.rotation.z += dt * (6.0 + absf(v.speed) * 2.0)
@@ -1972,7 +2094,7 @@ func _update_vehicles(dt: float, active: bool) -> void:
 
 
 func _drive(v: Veh, dt: float, inp: Vector2, up: bool, down: bool) -> void:
-	var top: float = [14.0, 20.0, 11.0, 17.0][v.kind]
+	var top: float = [14.0, 20.0, 11.0, 17.0, 16.0][v.kind]
 	var here := _blk(floori(v.pos.x), floori(v.pos.y + 0.3), floori(v.pos.z))
 	var below := _blk(floori(v.pos.x), floori(v.pos.y - 0.2), floori(v.pos.z))
 	var afloat := here == WATER or below == WATER
@@ -1998,6 +2120,9 @@ func _drive(v: Veh, dt: float, inp: Vector2, up: bool, down: bool) -> void:
 		v.vy = maxf(v.vy - GRAVITY * 0.3 * dt, -2.0)
 	else:
 		v.vy = maxf(v.vy - GRAVITY * dt, -40.0)
+		if v.kind == 4 and up and v.ground:
+			v.vy = 11.0
+			_play("jump")
 	var w := 0.75
 	var h := 1.1
 	var p := v.pos
@@ -2634,6 +2759,8 @@ func _spawn_mob(kind: int, at: Vector3 = Vector3.INF) -> void:
 	m.hp = ceili(m.hp * (1.0 + 0.4 * (world_no - 1)))
 	# The figures stand about as tall as the player.
 	m.size *= 1.45
+	if night and kind != 10:
+		m.hp = ceili(m.hp * 1.5)
 	m.node = Node3D.new()
 	m.mat = _unshaded(m.base)
 	# A small figure: legs, body, arms held out in front, and a head. Skin takes the monster's
@@ -2685,7 +2812,7 @@ func _fighters() -> int:
 func _hurt_mob(m: Mob, dmg: int, push: Vector3) -> void:
 	if not mobs.has(m):
 		return
-	m.hp -= dmg * (3 if power_t > 0.0 else 1)
+	m.hp -= (dmg + (level - 1) / 3) * (3 if power_t > 0.0 else 1)
 	m.flash = 0.15
 	if push != Vector3.ZERO:
 		m.vel = push
@@ -2711,7 +2838,8 @@ func _kill_mob(m: Mob) -> void:
 	_stat("kills")
 	if m.kind != 9 and rng.randf() < 0.28:
 		_drop(m.pos + Vector3(0, 0.8, 0), rng.randi() % 3)
-	_gain(25 if m.kind == 2 else 3)
+	_gain((25 if m.kind == 2 else 3) * (2 if night else 1))
+	_earn(20 if m.kind == 9 else (5 if m.kind == 2 else 1))
 	if m.kind == 9:
 		_king_down(m.pos)
 		return
@@ -2719,10 +2847,12 @@ func _kill_mob(m: Mob) -> void:
 		for side in [-0.5, 0.5]:
 			_spawn_mob(8, m.pos + Vector3(side, 0.3, 0))
 	if _fighters() == 0:
-		_announce("ניצחתם את גל %d!  +10 מטבעות" % wave)
-		_gain(10)
+		# Guards and other monsters met outside a wave end quietly.
+		if wave > 0:
+			_announce("ניצחתם את גל %d!  +10 מטבעות" % wave)
+			_gain(10)
 		stats["wave"] = maxi(int(stats.get("wave", 0)), wave)
-		hp = mini(hp + 3, MAX_HP)
+		hp = mini(hp + 3, max_hp)
 		wave_t = 9.0
 		_play("win")
 
@@ -2747,7 +2877,7 @@ func _hurt_player(dmg: int, dir: Vector3) -> void:
 	_play("ouch")
 	if hp <= 0:
 		_clear_mobs()
-		hp = MAX_HP
+		hp = max_hp
 		wave = 0
 		wave_t = 8.0
 		_respawn()
@@ -2784,7 +2914,7 @@ func _update_mobs(dt: float) -> void:
 	hurt_flash = maxf(hurt_flash - dt * 2.0, 0.0)
 	if not mobs_on:
 		return
-	if hp < MAX_HP:
+	if hp < max_hp:
 		regen += dt
 		if regen > 7.0:
 			regen = 0.0
@@ -3242,7 +3372,7 @@ func _king_down(at: Vector3) -> void:
 	_stat("kings")
 	_gain(150)
 	fireworks = 7.0
-	hp = MAX_HP
+	hp = max_hp
 	var x := clampi(floori(at.x), 4, SX - 5)
 	var z := clampi(floori(at.z), 4, SZ - 5)
 	portal_pos = Vector3(x + 0.5, colmax[z * SX + x] + 1.0, z + 0.5)
@@ -3291,8 +3421,9 @@ func _update_goals(dt: float) -> void:
 			star_nodes[k].queue_free()
 			star_nodes[k] = null
 			_stat("stars")
+			_earn(5)
 			_gain(25)
-			hp = MAX_HP
+			hp = max_hp
 			_burst(sp, Color(1.0, 0.9, 0.3), 30)
 			_play("win")
 			_announce("כוכב %d מתוך 5!" % _stars_here())
@@ -3323,12 +3454,13 @@ func _update_goals(dt: float) -> void:
 				vault_nodes[vi].queue_free()
 				vault_nodes[vi] = null
 			_stat("treasure")
+			_earn(5)
 			var prize := 60 * world_no
 			_gain(prize)
 			_burst(chest, Color(1.0, 0.85, 0.2), 40)
 			_play("win")
 			fireworks = 3.0
-			hp = MAX_HP
+			hp = max_hp
 			# With luck the chest also holds something from the shop.
 			var gifts: Array = []
 			for it: int in PRICES:
@@ -3364,6 +3496,7 @@ func _update_goals(dt: float) -> void:
 	if float(stats.get(ms[1], 0)) >= ms[2]:
 		mission += 1
 		coins += int(ms[3])
+		_earn(2)
 		_play("win")
 		_announce("משימה הושלמה!  +%d מטבעות" % ms[3])
 		toast = "המשימה הבאה: %s" % _mission()[0]
@@ -3421,7 +3554,7 @@ func _update_fun(dt: float) -> void:
 		node.position.y += sin(dr[2] * 4.0) * dt * 0.3
 		if (node.position - pos - Vector3(0, 0.9, 0)).length() < reach:
 			if dr[1] == 0:
-				hp = mini(hp + 3, MAX_HP)
+				hp = mini(hp + 3, max_hp)
 				_say("לב! +3")
 			elif dr[1] == 1:
 				speed_t = 14.0
@@ -3582,6 +3715,8 @@ func _process(delta: float) -> void:
 		if n >= 4:
 			break
 	sun.position = cam.position + Vector3(0.42, 0.72, -0.55).normalized() * 420.0
+	if active:
+		_update_day(dt)
 	for c in clouds:
 		c.position.x += dt * 1.5
 		if c.position.x > 240.0:
@@ -3715,13 +3850,13 @@ func _ui(h: String, touch: int) -> void:
 			"down":
 				down_touch = touch
 			"day":
-				night = not night
-				_apply_time()
+				# Skips ahead to the other half of the day.
+				day_t = 0.0 if night else 0.66
 				_play("click")
 			"mobs":
 				mobs_on = not mobs_on
 				_clear_mobs()
-				hp = MAX_HP
+				hp = max_hp
 				wave = 0
 				wave_t = 6.0
 				_play("click")
@@ -3768,7 +3903,7 @@ func _new_world() -> void:
 	_apply_time()
 	for ci in NCX * NCZ:
 		dirty[ci] = true
-	hp = MAX_HP
+	hp = max_hp
 	wave = 0
 	wave_t = 10.0
 	flying = false
@@ -3926,7 +4061,7 @@ func _save() -> void:
 	f.store_var({
 		"v": 1, "blocks": blocks.compress(FileAccess.COMPRESSION_ZSTD), "pos": pos, "spawn": spawn,
 		"yaw": yaw, "pitch": pitch, "hotbar": hotbar, "sel": sel, "night": night,
-		"mobs_on": mobs_on, "kills": kills, "flying": flying, "third": third,
+		"mobs_on": mobs_on, "kills": kills, "level": level, "xp": xp, "flying": flying, "third": third,
 		"world_no": world_no, "coins": coins, "owned": owned.keys(), "stats": stats, "mission": mission,
 		"star_pos": star_pos, "star_got": star_got, "star_guard": star_guard, "coin_pos": coin_pos,
 		"portal": portal_pos, "vaults": vaults,
@@ -3954,6 +4089,12 @@ func _load() -> bool:
 		hotbar[0] = W_PICK
 	sel = clampi(int(d["sel"]), 0, 8)
 	night = d["night"]
+	day_t = 0.7 if night else 0.0
+	dusk = 1.0 if night else 0.0
+	level = int(d.get("level", 1))
+	xp = int(d.get("xp", 0))
+	max_hp = mini(MAX_HP + level - 1, 16)
+	hp = max_hp
 	mobs_on = d["mobs_on"]
 	kills = int(d["kills"])
 	third = d.get("third", true)
