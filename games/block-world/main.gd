@@ -20,6 +20,9 @@ const PH := 1.7
 const EYE := 1.5
 const REACH := 8.0
 const MAX_HP := 10
+## "No finger here." A phone may number its touches with any 32-bit value, negative ones
+## included, so the marker has to be a number no touch can have.
+const NO_TOUCH := -99999999999
 const DAY_LEN := 300.0
 const SAVE_PATH := "user://block-world.dat"
 const T := 1.0 / 16.0
@@ -703,7 +706,7 @@ class Hud:
 				# On the dragon the button breathes fire, whatever is in the hand.
 				acol = Color(1.0, 0.45, 0.1, 0.9)
 				aword = "אש!"
-			draw_circle(ac, 84 if g.act_touch < 0 else 76, acol)
+			draw_circle(ac, 84 if g.act_touch == NO_TOUCH else 76, acol)
 			draw_arc(ac, 84, 0, TAU, 40, Color(1, 1, 1, 0.7), 5, true)
 			txt(ac, aword, 32, Color.WHITE)
 			var jc := jump_c()
@@ -889,14 +892,14 @@ var touch_mode := false
 var last_touch_ms := -10000
 var lock_ms := -10000
 var wheel_ms := -10000
-var stick_id := -1
+var stick_id := NO_TOUCH
 var stick_o := Vector2.ZERO
 var stick_v := Vector2.ZERO
-var look_id := -1
-var jump_touch := -1
-var act_touch := -1
+var look_id := NO_TOUCH
+var jump_touch := NO_TOUCH
+var act_touch := NO_TOUCH
 var hint_t := 30.0
-var down_touch := -1
+var down_touch := NO_TOUCH
 var taps := {}
 var hold_t := 0.0
 var cool := 0.0
@@ -1659,8 +1662,8 @@ func _update_player(dt: float, active: bool) -> void:
 	while _blocked(pos, PW, PH) and pos.y < SY + 2:
 		pos.y += 1.0
 	var inp := _move_input() if active else Vector2.ZERO
-	var jump := active and (Input.is_physical_key_pressed(KEY_SPACE) or jump_touch >= 0)
-	var down := active and (Input.is_physical_key_pressed(KEY_SHIFT) or down_touch >= 0)
+	var jump := active and (Input.is_physical_key_pressed(KEY_SPACE) or jump_touch != NO_TOUCH)
+	var down := active and (Input.is_physical_key_pressed(KEY_SHIFT) or down_touch != NO_TOUCH)
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var wish := fwd * inp.y + right * inp.x
@@ -2047,8 +2050,8 @@ func _update_vehicles(dt: float, active: bool) -> void:
 		var down := false
 		if v == riding and active:
 			inp = _move_input()
-			up = Input.is_physical_key_pressed(KEY_SPACE) or jump_touch >= 0
-			down = Input.is_physical_key_pressed(KEY_SHIFT) or down_touch >= 0
+			up = Input.is_physical_key_pressed(KEY_SPACE) or jump_touch != NO_TOUCH
+			down = Input.is_physical_key_pressed(KEY_SHIFT) or down_touch != NO_TOUCH
 		_drive(v, dt, inp, up, down)
 		v.node.position = v.pos
 		v.node.rotation.y = v.yaw
@@ -3675,7 +3678,7 @@ func _process(delta: float) -> void:
 		if touch_mode:
 			hint_t = maxf(hint_t - dt, 0.0)
 			hold_t -= dt
-			if act_touch >= 0 and hold_t <= 0.0:
+			if act_touch != NO_TOUCH and hold_t <= 0.0:
 				hold_t = 0.22
 				_touch_use(cam.position, _aim())
 		else:
@@ -3940,7 +3943,7 @@ func _input(e: InputEvent) -> void:
 			return
 		if palette_open:
 			if e.button_index == MOUSE_BUTTON_LEFT:
-				_ui(hud.hit(e.position), -1)
+				_ui(hud.hit(e.position), NO_TOUCH)
 		elif not _captured():
 			if e.button_index == MOUSE_BUTTON_LEFT:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -4005,11 +4008,11 @@ func _touch_down(i: int, p: Vector2) -> void:
 	if h != "":
 		_ui(h, i)
 		return
-	if stick_id < 0 and p.x < hud.size.x * 0.4 and p.y > hud.size.y * 0.3:
+	if stick_id == NO_TOUCH and p.x < hud.size.x * 0.4 and p.y > hud.size.y * 0.3:
 		stick_id = i
 		stick_o = hud.stick_c()
 		stick_v = ((p - stick_o) / 100.0).limit_length(1.0)
-	elif look_id < 0:
+	elif look_id == NO_TOUCH:
 		look_id = i
 	taps[i] = [p, Time.get_ticks_msec()]
 
@@ -4029,16 +4032,16 @@ func _touch_use(o: Vector3, d: Vector3) -> void:
 
 func _touch_up(i: int, p: Vector2) -> void:
 	if i == jump_touch:
-		jump_touch = -1
+		jump_touch = NO_TOUCH
 	if i == act_touch:
-		act_touch = -1
+		act_touch = NO_TOUCH
 	if i == down_touch:
-		down_touch = -1
+		down_touch = NO_TOUCH
 	if i == stick_id:
-		stick_id = -1
+		stick_id = NO_TOUCH
 		stick_v = Vector2.ZERO
 	if i == look_id:
-		look_id = -1
+		look_id = NO_TOUCH
 	if taps.has(i):
 		var t: Array = taps[i]
 		taps.erase(i)
